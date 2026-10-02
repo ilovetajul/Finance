@@ -1,0 +1,72 @@
+plugins {
+    id "com.android.application"
+    id "kotlin-android"
+    id "dev.flutter.flutter-gradle-plugin"
+}
+
+def localProperties = new Properties()
+def localPropertiesFile = rootProject.file('local.properties')
+if (localPropertiesFile.exists()) {
+    localPropertiesFile.withReader('UTF-8') { reader ->
+        localProperties.load(reader)
+    }
+}
+
+def flutterVersionCode = localProperties.getProperty('flutter.versionCode')
+if (flutterVersionCode == null) {
+    flutterVersionCode = '1'
+}
+
+def flutterVersionName = localProperties.getProperty('flutter.versionName')
+if (flutterVersionName == null) {
+    flutterVersionName = '1.0'
+}
+
+android {
+    // Application ID == namespace == MainActivity package == package_name in
+    // google-services.json. Google Drive sign-in additionally requires an
+    // Android OAuth client in Google Cloud for THIS package + the SHA-1 of the
+    // key that signs the APK (see docs/GOOGLE_DRIVE_SETUP.md).
+    namespace "com.example.financeflow"
+    compileSdk flutter.compileSdkVersion
+    ndkVersion flutter.ndkVersion
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    kotlinOptions {
+        jvmTarget = '1.8'
+    }
+
+    sourceSets {
+        main.java.srcDirs += 'src/main/kotlin'
+    }
+
+    defaultConfig {
+        applicationId "com.example.financeflow"
+        // 21 is the floor required by google_sign_in / image_picker / printing.
+        minSdkVersion Math.max(flutter.minSdkVersion, 21)
+        targetSdkVersion flutter.targetSdkVersion
+        versionCode flutterVersionCode.toInteger()
+        versionName flutterVersionName
+    }
+
+    buildTypes {
+        release {
+            // TODO: replace with a real release keystore before publishing.
+            // The debug key is used so `flutter build apk --release` works.
+            // NOTE: on GitHub-hosted runners the debug keystore is generated
+            // fresh on every run, so CI-built APKs get a different SHA-1 each
+            // time and Google sign-in will not work in them (see docs).
+            signingConfig signingConfigs.debug
+        }
+    }
+}
+
+flutter {
+    source '../..'
+}
+
+dependencies {}
