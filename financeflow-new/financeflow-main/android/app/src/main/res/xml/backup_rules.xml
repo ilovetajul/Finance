@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Android 11 and lower. The PIN hash lives in Keystore-backed storage whose
-     key cannot be restored on another device, so its preferences file must not
-     be backed up (a restored file with no key would be unreadable). -->
-<full-backup-content>
-    <exclude domain="sharedpref" path="FlutterSecureStorage.xml"/>
-</full-backup-content>
