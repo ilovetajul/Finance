@@ -1,0 +1,504 @@
+name: Verify and Build
+
+# One run executes the whole verification list, keeps going after a failure so
+# every result is visible, writes a PASS/FAIL table to the run summary, and
+# uploads full logs (and the APKs, if they built) as artifacts.
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  FLUTTER_VERSION: '3.19.0'
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash          # bash -eo pipefail, so `| tee` cannot hide a failure
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: 'stable'
+          cache: true
+
+      - name: Prepare
+        run: |
+          mkdir -p logs
+          sudo apt-get update -y >/dev/null && sudo apt-get install -y libsqlite3-dev >/dev/null   # host SQLite for sqflite_common_ffi tests
+
+      - name: Environment versions
+        id: env_versions
+        continue-on-error: true
+        run: |
+          { echo "## flutter --version"; flutter --version
+            echo; echo "## dart --version"; dart --version
+            echo; echo "## java -version"; java -version 2>&1
+            echo; echo "## Gradle wrapper (configured): $(grep distributionUrl android/gradle/wrapper/gradle-wrapper.properties)"
+            echo "## Plugin versions declared in android/settings.gradle:"; grep -E 'version "' android/settings.gradle
+            echo; echo "## ANDROID_HOME=${ANDROID_HOME:-unset}"; ls "${ANDROID_HOME:-/nonexistent}/build-tools" 2>/dev/null || true
+          } 2>&1 | tee logs/00-environment.txt
+
+      - name: flutter pub get
+        id: pub_get
+        continue-on-error: true
+        run: flutter pub get 2>&1 | tee logs/01-pub-get.txt
+
+      - name: Dependency tree (conflict check)
+        id: pub_deps
+        continue-on-error: true
+        run: |
+          flutter pub deps --style=compact 2>&1 | tee logs/02-pub-deps.txt
+          echo "--- resolved versions of security-related packages ---"
+          grep -E "flutter_secure_storage|crypto |sqflite_common_ffi|sqflite " logs/02-pub-deps.txt | tee logs/02b-key-versions.txt
+
+      - name: flutter analyze
+        id: analyze
+        continue-on-error: true
+        run: flutter analyze 2>&1 | tee logs/03-analyze.txt
+
+      - name: flutter test (full suite)
+        id: tests
+        continue-on-error: true
+        run: |
+          flutter test --reporter expanded --file-reporter json:logs/04-test-results.json 2>&1 | tee logs/04-test-output.txt
+
+      - name: Build debug APK
+        id: apk_debug
+        continue-on-error: true
+        run: flutter build apk --debug 2>&1 | tee logs/05-build-debug.txt
+
+      - name: Build release APK
+        id: apk_release
+        continue-on-error: true
+        run: flutter build apk --release 2>&1 | tee logs/06-build-release.txt
+
+      - name: Gradle / AGP / Kotlin versions actually resolved
+        id: gradle_info
+        continue-on-error: true
+        run: |
+          cd android
+          {
+            echo "## ./gradlew --version"; ./gradlew --version 2>&1
+            echo; echo "## Plugins on the :app build classpath (Kotlin Gradle plugin + AGP actually resolved)"
+            ./gradlew -q :app:buildEnvironment 2>&1 | grep -E "kotlin-gradle-plugin|com.android.tools.build:gradle:" | sed 's/^[ |+\\-]*//' | sort -u
+            echo; echo "## Kotlin artifacts in :app releaseRuntimeClasspath (resolved versions)"
+            ./gradlew -q :app:dependencies --configuration releaseRuntimeClasspath 2>&1 | grep -E "org.jetbrains.kotlin:" | sed 's/^[ |+\\-]*//; s/ (\*)//; s/ (c)//' | sort -u
+            echo; echo "## flutter_secure_storage / security-crypto resolved"
+            ./gradlew -q :app:dependencies --configuration releaseRuntimeClasspath 2>&1 | grep -E "flutter_secure_storage|androidx.security" | sed 's/^[ |+\\-]*//' | sort -u
+          } 2>&1 | tee ../logs/07-gradle-info.txt
+
+      - name: Scan build logs for Kotlin / Gradle problems (informational)
+        id: log_scan
+        continue-on-error: true
+        run: |
+          # Informational only: the build steps above already fail on real errors.
+          grep -nEi "Duplicate class|loaded multiple times|Inconsistent JVM-target|incompatible version of Kotlin|Unsupported class file|compileSdk.*not tested|WARNING:" logs/05-build-debug.txt logs/06-build-release.txt \
+            | tee logs/07b-log-scan.txt || true
+          echo "matches: $(wc -l < logs/07b-log-scan.txt)"
+
+      - name: Verify APK package ID and manifest
+        id: apk_manifest
+        continue-on-error: true
+        run: |
+          AAPT=$(ls "${ANDROID_HOME}"/build-tools/*/aapt 2>/dev/null | sort -V | tail -1)
+          echo "aapt: $AAPT" | tee logs/08-apk-manifest.txt
+          rc=0
+          for apk in build/app/outputs/flutter-apk/app-debug.apk build/app/outputs/flutter-apk/app-release.apk; do
+            echo "=== $apk" | tee -a logs/08-apk-manifest.txt
+            if [ ! -f "$apk" ]; then echo "MISSING $apk" | tee -a logs/08-apk-manifest.txt; rc=1; continue; fi
+            "$AAPT" dump badging "$apk" | grep -E "^package:|^sdkVersion|^targetSdkVersion|^uses-permission" | tee -a logs/08-apk-manifest.txt
+            "$AAPT" dump badging "$apk" | grep -q "^package: name='com.example.financeflow'" || { echo "WRONG PACKAGE ID in $apk" | tee -a logs/08-apk-manifest.txt; rc=1; }
+          done
+          exit $rc
+
+      # ═══════════════ APK size measurement (informational; added after, and independent of, the required verification) ═══════════════
+      # Order matters: `--analyze-size --target-platform android-arm64` OVERWRITES build/app/outputs/flutter-apk/app-release.apk
+      # with an arm64-only APK, so the universal APKs are copied away first.
+      - name: Preserve universal APKs (before any other build overwrites them)
+        id: apk_preserve
+        continue-on-error: true
+        run: |
+          mkdir -p apk-out/release apk-out/debug-not-published
+          cp build/app/outputs/flutter-apk/app-release.apk apk-out/release/app-universal-release.apk
+          cp build/app/outputs/flutter-apk/app-debug.apk   apk-out/debug-not-published/app-debug.apk
+          ls -l apk-out/release apk-out/debug-not-published | tee logs/09-preserved-apks.txt
+
+      - name: Release build with --analyze-size (arm64)
+        id: apk_analyze
+        continue-on-error: true
+        run: |
+          flutter build apk --release --analyze-size --target-platform android-arm64 2>&1 | tee logs/10-analyze-size.txt
+          cp build/app/outputs/flutter-apk/app-release.apk apk-out/release/app-arm64-analyze-size-release.apk
+          mkdir -p logs/size-analysis
+          # Flutter writes the machine-readable breakdown to ~/.flutter-devtools/apk-code-size-analysis_NN.json
+          if ls "$HOME"/.flutter-devtools/apk-code-size-analysis_*.json >/dev/null 2>&1; then
+            cp "$HOME"/.flutter-devtools/apk-code-size-analysis_*.json logs/size-analysis/
+          else
+            echo "NOTE: no apk-code-size-analysis_*.json was produced by this Flutter version" | tee -a logs/10-analyze-size.txt
+          fi
+
+      - name: Release build with --split-per-abi
+        id: apk_split
+        continue-on-error: true
+        run: |
+          flutter build apk --release --split-per-abi 2>&1 | tee logs/11-split-per-abi.txt
+          ls -l build/app/outputs/flutter-apk/ | tee logs/11b-split-listing.txt
+          for f in build/app/outputs/flutter-apk/app-*-release.apk; do
+            if [ -f "$f" ]; then cp "$f" apk-out/release/; fi
+          done
+
+      # ── Report only. This step never decides pass/fail and cannot fail the job:
+      # every section is isolated, parsing is defensive, and python exits 0.
+      # The pass/fail decision is made by the separate "Final verification gate"
+      # step at the very end, from the real step outcomes.
+      - name: Summary (PASS/FAIL table)
+        if: always()
+        continue-on-error: true
+        env:
+          R_ENV: ${{ steps.env_versions.outcome }}
+          R_PUB_GET: ${{ steps.pub_get.outcome }}
+          R_PUB_DEPS: ${{ steps.pub_deps.outcome }}
+          R_ANALYZE: ${{ steps.analyze.outcome }}
+          R_TESTS: ${{ steps.tests.outcome }}
+          R_APK_DEBUG: ${{ steps.apk_debug.outcome }}
+          R_APK_RELEASE: ${{ steps.apk_release.outcome }}
+          R_GRADLE: ${{ steps.gradle_info.outcome }}
+          R_APK_MANIFEST: ${{ steps.apk_manifest.outcome }}
+          R_LOG_SCAN: ${{ steps.log_scan.outcome }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json, os, collections
+
+          FENCE = "`" * 3
+          LABEL = {"success": "PASS", "failure": "FAIL", "cancelled": "CANCELLED",
+                   "skipped": "NOT RUN", "": "NOT RUN"}
+          REQUIRED = [
+              ("Environment versions (flutter / dart / java)", "R_ENV"),
+              ("flutter pub get", "R_PUB_GET"),
+              ("Dependency tree (flutter pub deps)", "R_PUB_DEPS"),
+              ("flutter analyze", "R_ANALYZE"),
+              ("flutter test", "R_TESTS"),
+              ("Debug APK build", "R_APK_DEBUG"),
+              ("Release APK build", "R_APK_RELEASE"),
+              ("Gradle / Kotlin versions resolved", "R_GRADLE"),
+              ("APK package ID == com.example.financeflow (debug AND release)", "R_APK_MANIFEST"),
+          ]
+
+          def outcome(var):
+              return os.environ.get(var, "").strip()
+
+          def section(title, fn):
+              try:
+                  fn()
+              except Exception as exc:  # a broken section must never break the report
+                  print(f"\n## {title}\n\n(could not be generated: {type(exc).__name__})")
+
+          def results():
+              ok = all(outcome(v) == "success" for _, v in REQUIRED)
+              print(f"## Verification results: {'PASS' if ok else 'FAIL'}\n")
+              print("| Step | Result | Raw outcome |\n|---|---|---|")
+              for name, var in REQUIRED:
+                  o = outcome(var)
+                  print(f"| {name} | {LABEL.get(o, o.upper())} | `{o or 'empty'}` |")
+
+          def tests():
+              path = "logs/04-test-results.json"
+              print("\n## Tests\n")
+              if not os.path.exists(path):
+                  print("No test result file was produced (see logs/04-test-output.txt).")
+                  return
+              suites, names = {}, {}
+              per = collections.defaultdict(collections.Counter)
+              tot, failed, skipped_bad = collections.Counter(), [], 0
+              with open(path, encoding="utf-8", errors="replace") as fh:
+                  for line in fh:
+                      line = line.strip()
+                      if not line:
+                          continue
+                      try:
+                          e = json.loads(line)
+                      except ValueError:
+                          skipped_bad += 1
+                          continue
+                      if not isinstance(e, dict):
+                          skipped_bad += 1
+                          continue
+                      try:
+                          t = e.get("type")
+                          if t == "suite":
+                              s = e["suite"]
+                              suites[s["id"]] = os.path.basename(s.get("path") or "") or "?"
+                          elif t == "testStart":
+                              ts = e["test"]
+                              names[ts["id"]] = (ts.get("name") or "?", ts.get("suiteID"))
+                          elif t == "testDone" and not e.get("hidden"):
+                              name, sid = names.get(e.get("testID"), ("?", None))
+                              if name.startswith("loading ") or name.startswith("(setUp") or name.startswith("(tearDown"):
+                                  continue
+                              f = suites.get(sid, "?")
+                              st = "skipped" if e.get("skipped") else ("passed" if e.get("result") == "success" else "failed")
+                              tot[st] += 1
+                              per[f][st] += 1
+                              if st == "failed":
+                                  failed.append(f"{f}: {name}")
+                      except (KeyError, TypeError):
+                          skipped_bad += 1
+              if not tot:
+                  print("The test result file contains no test results.")
+              else:
+                  print(f"Total **{sum(tot.values())}** | Passed **{tot['passed']}** | Failed **{tot['failed']}** | Skipped **{tot['skipped']}**\n")
+                  print("| Test file | Passed | Failed | Skipped |\n|---|---|---|---|")
+                  for f, c in sorted(per.items()):
+                      print(f"| {f} | {c['passed']} | {c['failed']} | {c['skipped']} |")
+              if failed:
+                  print("\n### Failed tests\n" + "\n".join(f"- {x}" for x in failed))
+              if skipped_bad:
+                  print(f"\n(note: {skipped_bad} unreadable line(s) in the result file were ignored)")
+
+          def show(title, path, limit=80):
+              print(f"\n## {title}\n\n{FENCE}")
+              try:
+                  with open(path, encoding="utf-8", errors="replace") as fh:
+                      lines = fh.read().splitlines()
+                  print("\n".join(lines[:limit]) if lines else "(none)")
+              except OSError:
+                  print("(not produced)")
+              print(FENCE)
+
+          section("Verification results", results)
+          section("Tests", tests)
+          print(f"\n_Kotlin/Gradle log scan step outcome: `{outcome('R_LOG_SCAN') or 'empty'}` (informational, not part of the gate)_")
+          section("Kotlin / Gradle log scan (informational)", lambda: show("Kotlin / Gradle log scan (informational)", "logs/07b-log-scan.txt"))
+          section("Resolved Gradle / Kotlin / AGP", lambda: show("Resolved Gradle / Kotlin / AGP", "logs/07-gradle-info.txt", 60))
+          PY
+          exit 0
+
+      - name: APK size report
+        if: always()
+        continue-on-error: true
+        env:
+          R_PRESERVE: ${{ steps.apk_preserve.outcome }}
+          R_ANALYZE_SIZE: ${{ steps.apk_analyze.outcome }}
+          R_SPLIT: ${{ steps.apk_split.outcome }}
+        run: |
+          python3 - <<'PY' | tee logs/12-apk-size-report.md >> "$GITHUB_STEP_SUMMARY"
+          import os, re, json, glob, zipfile, subprocess, collections
+
+          FENCE = "`" * 3
+          APKS = [
+              ("Universal/Fat Release APK", "apk-out/release/app-universal-release.apk"),
+              ("ARM64 Release APK (--split-per-abi)", "apk-out/release/app-arm64-v8a-release.apk"),
+              ("ARMv7 Release APK (--split-per-abi)", "apk-out/release/app-armeabi-v7a-release.apk"),
+              ("x86_64 Release APK (--split-per-abi)", "apk-out/release/app-x86_64-release.apk"),
+              ("ARM64 Release APK (--analyze-size build)", "apk-out/release/app-arm64-analyze-size-release.apk"),
+              ("Debug APK (verification only, not published)", "apk-out/debug-not-published/app-debug.apk"),
+          ]
+          SUSPECTS = ["hive_flutter", "flutter_animate", "intl", "printing", "cupertino_icons"]
+
+          def section(title, fn):
+              try:
+                  fn()
+              except Exception as exc:  # the report must never break the job
+                  print(f"\n## {title}\n\n(could not be generated: {type(exc).__name__})")
+
+          def mb(n): return f"{n / 1_000_000:.2f}"
+          def mib(n): return f"{n / 1048576:.2f}"
+
+          def aapt():
+              c = sorted(glob.glob(os.path.join(os.environ.get("ANDROID_HOME", "/nonexistent"), "build-tools", "*", "aapt")))
+              return c[-1] if c else None
+
+          def package_id(path):
+              a = aapt()
+              if not a:
+                  return "n/a (aapt not found)"
+              try:
+                  out = subprocess.run([a, "dump", "badging", path], capture_output=True, text=True, timeout=120).stdout
+                  m = re.search(r"^package: name='([^']+)'", out, re.M)
+                  return m.group(1) if m else "unknown"
+              except Exception:
+                  return "unknown"
+
+          def category(name):
+              if name.startswith("lib/"):
+                  parts = name.split("/")
+                  return f"native libs ({parts[1]})" if len(parts) > 2 else "native libs"
+              if re.match(r"classes\d*\.dex$", name): return "classes*.dex (Java/Kotlin code)"
+              if name.startswith("assets/flutter_assets/"): return "Flutter assets (fonts, manifests, images)"
+              if name.startswith("assets/"): return "other assets"
+              if name.startswith("res/"): return "res/ (Android resources)"
+              if name == "resources.arsc": return "resources.arsc"
+              if name.startswith("META-INF/"): return "META-INF (signing)"
+              return "other"
+
+          def build_status():
+              print("## APK size report\n")
+              print("Informational builds (they do not affect the pass/fail gate):\n")
+              print("| Build | Outcome |\n|---|---|")
+              for label, var in [("Preserve universal APKs", "R_PRESERVE"),
+                                 ("Release --analyze-size (arm64)", "R_ANALYZE_SIZE"),
+                                 ("Release --split-per-abi", "R_SPLIT")]:
+                  print(f"| {label} | `{os.environ.get(var, '').strip() or 'empty'}` |")
+
+          def sizes():
+              print("\n### APK sizes (exact file size on disk)\n")
+              print("| APK | Size (bytes) | MB (1 MB = 1,000,000 B) | MiB | Package ID | Result |\n|---|---|---|---|---|---|")
+              known = set()
+              for label, path in APKS:
+                  known.add(os.path.abspath(path))
+                  if os.path.isfile(path):
+                      n = os.path.getsize(path)
+                      print(f"| {label} | {n:,} | {mb(n)} | {mib(n)} | `{package_id(path)}` | GENERATED |")
+                  else:
+                      print(f"| {label} | - | - | - | - | **NOT GENERATED** |")
+              extra = [f for f in sorted(glob.glob("apk-out/release/*.apk")) if os.path.abspath(f) not in known]
+              for f in extra:
+                  n = os.path.getsize(f)
+                  print(f"| (extra) {os.path.basename(f)} | {n:,} | {mb(n)} | {mib(n)} | `{package_id(f)}` | GENERATED |")
+              print("\nDebug APKs are always much larger than release APKs; that is expected and is not a release-size problem.")
+
+          def breakdown(title, path):
+              print(f"\n### What is inside: {title}\n")
+              if not os.path.isfile(path):
+                  print("NOT GENERATED"); return
+              try:
+                  zf = zipfile.ZipFile(path)
+                  infos = zf.infolist()
+              except zipfile.BadZipFile:
+                  print("(file is not a readable zip/APK)"); return
+              comp = collections.Counter(); raw = collections.Counter()
+              for i in infos:
+                  c = category(i.filename); comp[c] += i.compress_size; raw[c] += i.file_size
+              total = sum(comp.values()) or 1
+              print("Compressed size inside the APK (this is roughly what a user downloads).\n")
+              print("| Component | Compressed | Uncompressed | Share |\n|---|---|---|---|")
+              for c, v in comp.most_common():
+                  print(f"| {c} | {v / 1048576:.2f} MiB | {raw[c] / 1048576:.2f} MiB | {100 * v / total:.1f}% |")
+              print("\nLargest individual files:\n")
+              print("| File | Compressed |\n|---|---|")
+              for i in sorted(infos, key=lambda x: x.compress_size, reverse=True)[:15]:
+                  print(f"| `{i.filename}` | {i.compress_size / 1048576:.2f} MiB |")
+
+          def dart_packages():
+              print("\n### Dart code size by package (from `--analyze-size`, arm64)\n")
+              files = sorted(glob.glob("logs/size-analysis/apk-code-size-analysis_*.json"))
+              if not files:
+                  print("NOT RUN / no analysis JSON was produced (see logs/10-analyze-size.txt).")
+                  return
+              data = json.load(open(files[-1], encoding="utf-8"))
+              found = collections.Counter()
+
+              def val(n):
+                  v = n.get("value")
+                  if isinstance(v, (int, float)): return v
+                  return sum(val(c) for c in n.get("children", []) if isinstance(c, dict))
+
+              def walk(n):
+                  if not isinstance(n, dict): return
+                  name = str(n.get("n", ""))
+                  if name.startswith("package:") or name.startswith("dart:"):
+                      found[name.split("/")[0]] += val(n); return
+                  for c in n.get("children", []): walk(c)
+
+              walk(data)
+              if not found:
+                  print("The analysis JSON was read but contained no package breakdown (format differs); raw file is in the logs artifact.")
+                  return
+              print("| Package | Size in Dart AOT |\n|---|---|")
+              for k, v in found.most_common(20):
+                  print(f"| `{k}` | {v / 1024:.1f} KiB |")
+              print("\nSuspected-unused packages (only Dart code is visible here; Android/native parts of a plugin are NOT in this table):\n")
+              print("| Package | Dart AOT size |\n|---|---|")
+              for p in SUSPECTS:
+                  v = found.get("package:" + p)
+                  print(f"| `{p}` | {f'{v / 1024:.1f} KiB' if v else 'not in the Dart breakdown'} |")
+
+          def flutter_text():
+              p = "logs/10-analyze-size.txt"
+              print("\n### Flutter's own `--analyze-size` text output (size lines only)\n")
+              if not os.path.isfile(p):
+                  print("NOT RUN"); return
+              lines = [l.rstrip() for l in open(p, encoding="utf-8", errors="replace") if re.search(r"\b\d+(\.\d+)?\s?(B|KB|MB)\b", l)]
+              print(FENCE); print("\n".join(lines[:70]) if lines else "(no size lines found in the output)"); print(FENCE)
+
+          section("APK size report", build_status)
+          section("APK sizes", sizes)
+          section("Breakdown: universal", lambda: breakdown("Universal release APK", "apk-out/release/app-universal-release.apk"))
+          section("Breakdown: arm64", lambda: breakdown("ARM64 release APK (--split-per-abi)", "apk-out/release/app-arm64-v8a-release.apk"))
+          section("Dart packages", dart_packages)
+          section("Flutter text", flutter_text)
+          PY
+          exit 0
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verification-logs
+          path: logs/
+          retention-days: 30
+
+      - name: Upload release APKs (universal + split-per-ABI)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: financeflow-release-apks
+          path: apk-out/release/*.apk
+          if-no-files-found: warn
+          retention-days: 30
+
+      # ── The ONLY step that decides pass/fail. Runs last. It reads the real
+      # outcome of every required step: success = PASS; failure, cancelled,
+      # skipped or empty (the step never ran) = the job fails. Informational
+      # items (log scan, optional log files) are not part of the decision.
+      - name: Final verification gate
+        if: always()
+        env:
+          R_ENV: ${{ steps.env_versions.outcome }}
+          R_PUB_GET: ${{ steps.pub_get.outcome }}
+          R_PUB_DEPS: ${{ steps.pub_deps.outcome }}
+          R_ANALYZE: ${{ steps.analyze.outcome }}
+          R_TESTS: ${{ steps.tests.outcome }}
+          R_APK_DEBUG: ${{ steps.apk_debug.outcome }}
+          R_APK_RELEASE: ${{ steps.apk_release.outcome }}
+          R_GRADLE: ${{ steps.gradle_info.outcome }}
+          R_APK_MANIFEST: ${{ steps.apk_manifest.outcome }}
+          R_LOG_SCAN: ${{ steps.log_scan.outcome }}
+        run: |
+          fail=0
+          check() {
+            local name="$1" result="$2"
+            case "$result" in
+              success)    printf 'PASS       %s\n' "$name" ;;
+              failure)    printf 'FAIL       %s  (outcome=failure)\n' "$name"; fail=1 ;;
+              cancelled)  printf 'CANCELLED  %s\n' "$name"; fail=1 ;;
+              skipped|"") printf 'NOT RUN    %s  (outcome=%s)\n' "$name" "${result:-empty}"; fail=1 ;;
+              *)          printf 'UNKNOWN    %s  (outcome=%s)\n' "$name" "$result"; fail=1 ;;
+            esac
+          }
+          check "Environment versions (flutter / dart / java)"                       "$R_ENV"
+          check "flutter pub get"                                                    "$R_PUB_GET"
+          check "Dependency tree (flutter pub deps)"                                 "$R_PUB_DEPS"
+          check "flutter analyze"                                                    "$R_ANALYZE"
+          check "flutter test"                                                       "$R_TESTS"
+          check "Debug APK build"                                                    "$R_APK_DEBUG"
+          check "Release APK build"                                                  "$R_APK_RELEASE"
+          check "Gradle / Kotlin versions resolved"                                  "$R_GRADLE"
+          check "APK package ID == com.example.financeflow (debug AND release)"      "$R_APK_MANIFEST"
+          if [ "$fail" -ne 0 ]; then
+            echo "::error title=Verification failed::At least one required step did not succeed - see the PASS/FAIL list in this step's log."
+            exit 1
+          fi
+          echo "All required verification steps succeeded."
