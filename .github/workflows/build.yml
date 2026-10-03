@@ -254,6 +254,128 @@ jobs:
             if [ -f "$f" ]; then cp "$f" apk-out/release/; fi
           done
 
+      # ═══════════ TEMPORARY, READ-ONLY DIAGNOSTIC - remove once the Google Sign-In issue is understood ═══════════
+      # Reports which certificate signed the two release APKs that were already built above. It only READS the APK files:
+      # no keystore is read or created, no private key is involved, nothing is written to disk, nothing is uploaded.
+      # Output goes to this step's log and to the run Summary only (not to the logs artifact).
+      - name: Signing certificate diagnostic (read-only, temporary)
+        id: sign_diag
+        if: always()
+        continue-on-error: true
+        run: |
+          python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import glob, os, re, subprocess, sys
+
+          APKS = ["app-arm64-v8a-release.apk", "app-universal-release.apk"]
+          DIR = "apk-out/release"
+
+          def run(cmd, stdin=None):
+              try:
+                  r = subprocess.run(cmd, input=stdin, capture_output=True, text=True, timeout=120)
+                  return r.returncode, (r.stdout or "") + (r.stderr or "")
+              except Exception as exc:
+                  return 127, f"(could not run {cmd[0]}: {type(exc).__name__})"
+
+          def vkey(path):
+              return [int(x) if x.isdigit() else 0 for x in re.split(r"[.\-]", path.split("build-tools/")[-1].split("/")[0])]
+
+          def colon(h):
+              h = re.sub(r"[^0-9A-Fa-f]", "", h or "").upper()
+              return ":".join(h[i:i + 2] for i in range(0, len(h), 2)) or None
+
+          candidates = sorted(glob.glob(os.path.join(os.environ.get("ANDROID_HOME", "/nonexistent"), "build-tools", "*", "apksigner")), key=vkey)
+          APKSIGNER = candidates[-1] if candidates else None
+
+          def first(pattern, text):
+              m = re.search(pattern, text, re.M)
+              return m.group(1).strip() if m else None
+
+          def from_apksigner(txt):
+              return {"dn": first(r"Signer #1 certificate DN:\s*(.+)$", txt),
+                      "sha256": colon(first(r"Signer #1 certificate SHA-256 digest:\s*([0-9A-Fa-f:]+)", txt)),
+                      "sha1": colon(first(r"Signer #1 certificate SHA-1 digest:\s*([0-9A-Fa-f:]+)", txt)),
+                      "signers": first(r"Number of signers:\s*(\d+)", txt),
+                      "schemes": ", ".join(f"{a}={b}" for a, b in re.findall(r"Verified using (v\d) scheme[^:]*:\s*(true|false)", txt)) or None}
+
+          def from_keytool(txt):
+              return {"subject": first(r"^Owner:\s*(.+)$", txt), "issuer": first(r"^Issuer:\s*(.+)$", txt),
+                      "valid": first(r"^Valid from:\s*(.+)$", txt),
+                      "sha1": colon(first(r"SHA1:\s*([0-9A-Fa-f:]+)", txt)), "sha256": colon(first(r"SHA256:\s*([0-9A-Fa-f:]+)", txt))}
+
+          def from_openssl(pem):
+              rc, out = run(["openssl", "x509", "-noout", "-subject", "-issuer", "-dates"], stdin=pem)
+              if rc != 0:
+                  return {}
+              nb, na = first(r"^notBefore=(.+)$", out), first(r"^notAfter=(.+)$", out)
+              return {"subject": first(r"^subject=\s*(.+)$", out), "issuer": first(r"^issuer=\s*(.+)$", out),
+                      "valid": f"{nb} until: {na}" if nb and na else None}
+
+          def diagnose(name):
+              path = os.path.join(DIR, name)
+              info = {"name": name, "found": os.path.isfile(path), "notes": []}
+              if not info["found"]:
+                  return info
+              a, k, o, pem = {}, {}, {}, None
+              if APKSIGNER:
+                  rc, out = run([APKSIGNER, "verify", "--verbose", "--print-certs", path])
+                  a = from_apksigner(out)
+                  info["apksigner_verifies"] = bool(re.search(r"^Verifies\s*$", out, re.M))
+                  rc, out = run([APKSIGNER, "verify", "--print-certs-pem", path])
+                  m = re.search(r"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----", out, re.S)
+                  pem = (m.group(0) + "\n") if m else None   # PUBLIC certificate only
+              else:
+                  info["notes"].append("apksigner not found")
+              rc, out = run(["keytool", "-printcert", "-jarfile", path])
+              if rc == 0:
+                  k = from_keytool(out)
+              else:
+                  info["notes"].append("keytool could not read the APK (normal if it is signed with APK Signature Scheme v2/v3 only)")
+              if (not k.get("issuer")) and pem:
+                  o = from_openssl(pem)
+              info["sha1"] = a.get("sha1") or k.get("sha1")
+              info["sha256"] = a.get("sha256") or k.get("sha256")
+              if a.get("sha256") and k.get("sha256") and a["sha256"] != k["sha256"]:
+                  info["notes"].append("WARNING: apksigner and keytool report different SHA-256 values")
+              info["issuer"] = k.get("issuer") or o.get("issuer")
+              info["subject"] = k.get("subject") or o.get("subject") or a.get("dn")
+              info["valid"] = k.get("valid") or o.get("valid")
+              info["schemes"] = a.get("schemes")
+              info["signers"] = a.get("signers")
+              info["verifies"] = info.get("apksigner_verifies")
+              return info
+
+          results = [diagnose(n) for n in APKS]
+          na = lambda v: v if v else "NOT AVAILABLE"
+          print("```")
+          print("SIGNING CERTIFICATE DIAGNOSTIC")
+          print(f"(tools: apksigner = {APKSIGNER or 'NOT FOUND'}; keytool = {'available' if run(['keytool', '-help'])[0] != 127 else 'NOT FOUND'})")
+          for r in results:
+              print()
+              print(f"APK: {r['name']}")
+              if not r["found"]:
+                  print(f"NOT FOUND in {DIR}/ - the step that creates this file did not produce it")
+                  continue
+              print(f"SHA-1: {na(r['sha1'])}")
+              print(f"SHA-256: {na(r['sha256'])}")
+              print(f"Issuer: {na(r['issuer'])}")
+              print(f"Subject: {na(r['subject'])}")
+              print(f"Valid from: {na(r['valid'])}")
+              print(f"Signature schemes verified: {na(r['schemes'])}; signers: {na(r['signers'])}; apksigner 'Verifies': {r['verifies']}")
+              for n in r["notes"]:
+                  print(f"note: {n}")
+          print()
+          a, b = results
+          if a["found"] and b["found"] and a["sha256"] and b["sha256"]:
+              same = a["sha256"] == b["sha256"]
+              print("Signed by the SAME certificate: " + ("YES (identical SHA-256 and SHA-1)" if same and a["sha1"] == b["sha1"] else "YES by SHA-256" if same else "NO - the two APKs have DIFFERENT certificates"))
+          else:
+              print("Signed by the SAME certificate: CANNOT BE DETERMINED (a file or a fingerprint is missing, see above)")
+          print()
+          print("Compare the SHA-1 above with the Android OAuth client in Google Cloud Console. This step changed nothing.")
+          print("```")
+          sys.exit(0 if all(r["found"] and r["sha1"] and r["sha256"] for r in results) else 1)
+          PY
+
       # ── Report only. This step never decides pass/fail and cannot fail the job:
       # every section is isolated, parsing is defensive, and python exits 0.
       # The pass/fail decision is made by the separate "Final verification gate"
