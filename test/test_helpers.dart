@@ -1,4 +1,6 @@
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+// sqflite re-exports its own `Transaction` class; hide it so the name below
+// always means the FinanceFlow domain model.
+import 'package:sqflite_common_ffi/sqflite_ffi.dart' hide Transaction;
 import 'package:financeflow/data/local/database_helper.dart';
 import 'package:financeflow/domain/models/debt_model.dart';
 import 'package:financeflow/domain/models/transaction.dart';
