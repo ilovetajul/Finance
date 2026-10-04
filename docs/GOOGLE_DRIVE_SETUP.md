@@ -59,10 +59,20 @@ That requires your keystore, so it is intentionally not done here.
 
 ## Symptoms when it is misconfigured
 
-Sign-in fails and the app shows "Google লগইন করা যায়নি।". In debug logs this is typically
-`ApiException: 10` (developer error: package/SHA-1 not registered) or `12500`
-(consent screen / Play Services configuration). These codes are from general knowledge
-of `google_sign_in` on Android and have not been reproduced against your project.
+Sign-in fails and the app shows "Google লগইন করা যায়নি।" followed by a short diagnostic line in
+brackets, for example `(PlatformException code=sign_in_failed message=...ApiException: 10:)`. The same
+line is written to the log (`adb logcat`, tag `I/flutter`, prefix `[FinanceFlow] signIn:`), also in release
+builds. It contains only the exception type, the plugin error code and a sanitised message (e-mail
+addresses and token-like strings are removed). Typical meanings (from general knowledge of `google_sign_in`
+on Android, not reproduced against your project): `ApiException: 10` = developer error (package/SHA-1 not
+registered for the installed APK), `12500` = consent screen / Play Services configuration, `7` = network.
+
+## Why no `serverClientId` / Web client ID is set
+
+The app only needs an access token for the Drive REST API, which Google issues based on the **Android**
+OAuth client (package + SHA-1). A Web client ID is only needed to obtain an ID token or a server auth code
+for a backend, which this app does not use. Setting `serverClientId` also requires the Web client to be in
+the same Google Cloud project as the Android client, which adds a failure mode without adding a feature.
 
 ## Local backups do not depend on any of this
 

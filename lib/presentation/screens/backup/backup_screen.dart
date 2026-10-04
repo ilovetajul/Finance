@@ -42,7 +42,8 @@ class _Drive {
       if (account == null) return null;
       final auth = await account.authentication;
       return auth.accessToken;
-    } catch (_) {
+    } catch (e) {
+      logDiagnostic('driveToken', e);
       return null;
     }
   }
@@ -200,8 +201,11 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         setState(() => _msg = '✅ ${account.email} দিয়ে সংযুক্ত হয়েছে!');
       }
     } catch (e) {
-      appLog('signIn', e);
-      setState(() { _busy = false; _msg = '❌ Google লগইন করা যায়নি। আবার চেষ্টা করুন।'; });
+      logDiagnostic('signIn', e); // release-safe: type + error code + sanitised message only
+      setState(() {
+        _busy = false;
+        _msg = '❌ Google লগইন করা যায়নি। আবার চেষ্টা করুন।\n(${describeError(e)})';
+      });
     }
   }
 

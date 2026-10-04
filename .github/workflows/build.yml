@@ -376,6 +376,45 @@ jobs:
           sys.exit(0 if all(r["found"] and r["sha1"] and r["sha256"] for r in results) else 1)
           PY
 
+      # Read-only: confirms the new Google Sign-In diagnostic code is really compiled into the RELEASE APKs.
+      # It looks for three string literals that exist only in lib/core/app_log.dart (describeError) inside each
+      # APK's compiled Dart code (libapp.so). If the code were missing/unreachable the literals would be absent.
+      - name: Verify diagnostic strings are in the release APKs (read-only)
+        id: diag_in_apk
+        if: always()
+        continue-on-error: true
+        run: |
+          python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import sys, zipfile
+          APKS = ["app-arm64-v8a-release.apk", "app-universal-release.apk"]
+          MARKERS = {"<redacted>": "token redaction", "<email>": "e-mail redaction", " message=": "message part of the diagnostic"}
+          ok = True
+          print("```")
+          print("DIAGNOSTIC STRINGS IN RELEASE APKs (strings that exist only in the new diagnostic code)")
+          for apk in APKS:
+              path = "apk-out/release/" + apk
+              print()
+              print(f"APK: {apk}")
+              try:
+                  z = zipfile.ZipFile(path)
+              except (OSError, zipfile.BadZipFile):
+                  print("  NOT FOUND or unreadable"); ok = False; continue
+              libs = [n for n in z.namelist() if n.startswith("lib/") and n.endswith("/libapp.so")]
+              if not libs:
+                  print("  no lib/<abi>/libapp.so inside the APK"); ok = False; continue
+              for lib in sorted(libs):
+                  data = z.read(lib)
+                  print(f"  {lib} ({len(data):,} bytes)")
+                  for text, what in MARKERS.items():
+                      found = text.encode("utf-8") in data or text.encode("utf-16-le") in data
+                      ok = ok and found
+                      print(f"    {'FOUND    ' if found else 'MISSING  '} {text!r}  ({what})")
+          print()
+          print("RESULT: " + ("the diagnostic code is present in every release APK checked" if ok else "AT LEAST ONE MARKER IS MISSING - the diagnostic may not be in the APK"))
+          print("```")
+          sys.exit(0 if ok else 1)
+          PY
+
       # ── Report only. This step never decides pass/fail and cannot fail the job:
       # every section is isolated, parsing is defensive, and python exits 0.
       # The pass/fail decision is made by the separate "Final verification gate"

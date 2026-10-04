@@ -16,7 +16,7 @@ A personal finance manager for Android, built with Flutter. It tracks daily inco
 | PIN lock with background lock timeout | Implemented | Salted PBKDF2 hash in secure storage. See [Security](#security). |
 | Google Drive backup | Implemented in code, **not verified as working** | Needs external Google Cloud setup. See [Google Drive](#google-drive-backup). |
 | PDF export screen | Code exists, **not reachable from the UI** | No screen currently navigates to it. See [Known Limitations](#known-limitations). |
-| Automated tests | 101 test cases declared in 6 files | Coverage has **not** been measured. See [Testing & CI](#testing--ci). |
+| Automated tests | 109 test cases declared in 7 files | Coverage has **not** been measured. See [Testing & CI](#testing--ci). |
 | GitHub Actions verification workflow | Present | Results are not embedded in this README; see the Actions tab. |
 | APK size | Not documented here | See [APK size](#apk-size). |
 
@@ -162,7 +162,7 @@ The lock sits above the app's Navigator, so pushed screens, dialogs and bottom s
 
 ### Logging
 
-The logger prints only the exception type, and only in debug builds. PINs, amounts, notes, names and backup contents are never passed to it. Raw exception text is not shown to users.
+The general logger (`appLog`) prints only the exception type, and only in debug builds. A separate diagnostic logger (`logDiagnostic`, used for Google sign-in and the Drive token step) also works in release builds and logs only the exception type, the plugin error code and a sanitised message (e-mail addresses and token-like strings removed, truncated); a failed Google sign-in shows that same short description on screen. PINs, amounts, notes, names and backup contents are never passed to either logger. Other raw exception text is not shown to users.
 
 ### Security Notes
 
@@ -323,6 +323,7 @@ The database tests use `sqflite_common_ffi`, which needs the SQLite library on t
 | `pin_service_test.dart` | 34 | PBKDF2 test vectors; hash-only storage; legacy-PIN migration and no-lock-out cases; wrong-attempt throttling; missing/unreadable credential; timeout setting. |
 | `app_lock_controller_test.dart` | 16 | Cold start, every timeout at its boundary, clock moved backwards, unlock, setting changes. |
 | `app_lock_widget_test.dart` | 12 | Lock screen and content hiding, background/return behaviour, pushed screens staying covered, legacy PIN, credential-missing notice, throttled input. |
+| `app_log_test.dart` | 8 | Privacy-safe error description used for Google sign-in diagnostics (keeps error codes, removes e-mails and tokens, truncates). |
 
 Not covered by automated tests: the screens' own logic (dashboard, reports, search, add/edit forms, debt UI), the transaction and category providers, Google Drive, and PDF export.
 
@@ -396,7 +397,7 @@ How to read a run:
 * Safe amount parsing and category/type validation on Add and Edit
 * Salted-hash PIN in secure storage, legacy PIN migration, wrong-PIN throttling, background lock with configurable timeout
 * Android project files (Gradle, manifest, resources, launcher icons) committed
-* Automated tests (6 files) and a GitHub Actions verification workflow
+* Automated tests (7 files) and a GitHub Actions verification workflow
 
 **In progress**
 
