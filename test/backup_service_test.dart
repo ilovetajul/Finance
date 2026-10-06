@@ -294,4 +294,121 @@ void main() {
       expect((await h.getAllTransactions()).length, 3);
     });
   });
+
+  group('merge: ID conflicts', () {
+    Future<String> snapshot() async {
+      final db = await h.database;
+      final out = <String, Object?>{};
+      for (final t in ['transactions', 'categories', 'debt_persons', 'debt_transactions']) {
+        out[t] = await db.query(t, orderBy: 'id');
+      }
+      return jsonEncode(out);
+    }
+
+    Future<ParsedBackup> backupOfSeed() async {
+      await seed();
+      return svc.parse(await svc.buildBackupJson());
+    }
+
+    Future<void> update(String table, Map<String, Object?> values, String id) async {
+      final db = await h.database;
+      await db.update(table, values, where: 'id = ?', whereArgs: [id]);
+    }
+
+    Matcher conflictOn(String table, String id) => throwsA(isA<BackupConflictException>().having(
+        (e) => e.conflicts.map((c) => '${c.table}:${c.id}').toList(), 'conflicts', contains('$table:$id')));
+
+    test('same ID + same content is treated as already existing (no conflict, nothing duplicated)', () async {
+      final b = await backupOfSeed();
+      final before = await snapshot();
+      final r = await svc.restore(b, RestoreMode.merge);
+      expect([r.transactions, r.categories, r.persons, r.debtTransactions], [0, 0, 0, 0]);
+      expect(await snapshot(), before);
+    });
+
+    test('same ID + different content is an ID conflict: refused, with a clear message, nothing changed', () async {
+      final b = await backupOfSeed();
+      // existing d1 now looks like "Karim, 10000" while the backup says "Rahim, 5000"
+      await h.insertPerson(person('p2', 'Karim'));
+      await update('debt_transactions', {'personId': 'p2', 'amount': 10000.0}, 'd1');
+      final before = await snapshot();
+
+      try {
+        await svc.restore(b, RestoreMode.merge);
+        fail('expected a BackupConflictException');
+      } on BackupConflictException catch (e) {
+        expect(e, isA<BackupException>()); // so the existing UI shows e.userMessage
+        expect(e.userMessage, contains('Merge করা যায়নি'));
+        expect(e.userMessage, isNot(contains('d1'))); // no IDs in the user-facing text
+        expect(e.conflicts.map((c) => '${c.table}:${c.id}'), contains('debt_transactions:d1'));
+      }
+      expect(await snapshot(), before); // atomic: the refused merge wrote nothing
+    });
+
+    test('a ledger entry whose sourceId points at a CONFLICTED debt transaction is never linked to it', () async {
+      final b = await backupOfSeed(); // contains m1 (sourceId = d1)
+      await h.deleteTransaction('m1'); // the database lacks m1, so a merge would insert it
+      await update('debt_transactions', {'amount': 9999.0}, 'd1'); // d1 exists with different content
+      final before = await snapshot();
+
+      await expectLater(svc.restore(b, RestoreMode.merge), conflictOn('debt_transactions', 'd1'));
+
+      final all = await h.getAllTransactions();
+      expect(all.where((t) => t.id == 'm1'), isEmpty); // not inserted
+      expect(all.where((t) => t.sourceId == 'd1'), isEmpty); // nothing attached to the wrong d1
+      expect(await snapshot(), before);
+    });
+
+    test('a normal merge still adds new records and links them to the right debt transaction', () async {
+      await seed();
+      await h.insertPerson(person('p2', 'Karim'));
+      await h.insertDebtTransaction(dtx('d3', 'p2', DebtType.gave, 70),
+          mirror: tx('m3', amount: 70, sourceId: 'd3'));
+      final b = svc.parse(await svc.buildBackupJson());
+      await h.deletePersonCascade('p2'); // the database no longer has p2 / d3 / m3
+
+      final r = await svc.restore(b, RestoreMode.merge);
+
+      expect([r.persons, r.debtTransactions, r.transactions], [1, 1, 1]);
+      final all = await h.getAllTransactions();
+      expect(all.firstWhere((t) => t.id == 'm3').sourceId, 'd3');
+      expect((await h.getAllDebtTransactions()).map((d) => d.id), containsAll(['d1', 'd2', 'd3']));
+      expect((await h.getAllPersons()).map((p) => p.id), containsAll(['p1', 'p2']));
+      expect((await h.getAllDebtTransactions()).firstWhere((d) => d.id == 'd1').amount, 5000);
+    });
+
+    test('Replace restore is unaffected by ID conflicts', () async {
+      final b = await backupOfSeed();
+      await update('debt_transactions', {'amount': 9999.0}, 'd1');
+      await svc.restore(b, RestoreMode.replace);
+      expect((await h.getAllDebtTransactions()).firstWhere((d) => d.id == 'd1').amount, 5000);
+    });
+
+    test('every record type is checked: person, category, ledger entry and its sourceId', () async {
+      final b = await backupOfSeed();
+      await update('debt_persons', {'name': 'Someone else'}, 'p1');
+      await update('categories', {'name': 'Renamed'}, 'c1');
+      await update('transactions', {'amount': 1.0}, 't1');
+      await update('transactions', {'sourceId': null}, 'm1');
+      final before = await snapshot();
+
+      try {
+        await svc.restore(b, RestoreMode.merge);
+        fail('expected a BackupConflictException');
+      } on BackupConflictException catch (e) {
+        final ids = e.conflicts.map((c) => '${c.table}:${c.id}').toSet();
+        expect(ids, containsAll(['debt_persons:p1', 'categories:c1', 'transactions:t1', 'transactions:m1']));
+      }
+      expect(await snapshot(), before);
+    });
+
+    test('cosmetic / device-local differences (icons, a person photo path) are NOT conflicts', () async {
+      final b = await backupOfSeed();
+      await update('transactions', {'icon': '🎯'}, 't1');
+      await update('categories', {'icon': '🎯'}, 'c1');
+      await update('debt_persons', {'imagePath': '/some/other/device/photo.jpg'}, 'p1');
+      final r = await svc.restore(b, RestoreMode.merge);
+      expect([r.transactions, r.categories, r.persons, r.debtTransactions], [0, 0, 0, 0]);
+    });
+  });
 }

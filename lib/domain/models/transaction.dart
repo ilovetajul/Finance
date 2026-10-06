@@ -24,6 +24,11 @@ class Transaction {
     this.sourceId,
   });
 
+  /// True for entries generated from a debt transaction (see [sourceId]). They
+  /// are managed from the debt section and must not be edited or deleted
+  /// independently, otherwise the debt ledger and the main ledger would disagree.
+  bool get isDebtLinked => sourceId != null;
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'type': type.name,

@@ -48,14 +48,15 @@ keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey \
         -storepass android -keypass android
 ```
 
-## Known limitation: CI-built APKs will not be able to sign in
+## Signing key and CI-built APKs
 
-`android/app/build.gradle` signs **both** debug and release builds with the debug key.
-GitHub-hosted runners create a brand-new debug keystore on every run, so each CI APK
-has a different SHA-1 that matches no OAuth client. Result: an APK downloaded from CI
-installs and works, but Google sign-in (Drive backup) fails there. To fix this later you
-need one stable keystore (kept as a GitHub secret) wired into `signingConfigs`.
-That requires your keystore, so it is intentionally not done here.
+By default `android/app/build.gradle` signs the release build with the **debug** key of the GitHub runner. Sign-in and
+Drive backup were verified manually on one CI-built APK whose signing SHA-1 had been registered on the Android OAuth
+client (before the Phase-1 patch; that patch did not modify the sign-in code and has not been re-tested). Whether the
+runner's debug key is identical from one run to the next has **not been verified**; if it changes, each new SHA-1 has to
+be registered again. Once a stable release keystore is configured (GitHub Secrets, see
+[`RELEASE_SIGNING.md`](RELEASE_SIGNING.md)), CI release APKs are signed with it. **Its SHA-1 must then be registered
+on an Android OAuth client for `com.example.financeflow`** in Google Cloud (steps in `RELEASE_SIGNING.md`).
 
 ## Symptoms when it is misconfigured
 

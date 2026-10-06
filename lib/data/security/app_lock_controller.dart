@@ -27,19 +27,45 @@ class AppLockController {
   bool _locked = false;
   bool get locked => _locked;
 
+  /// The security settings could not be read, so whether a PIN exists is unknown.
+  /// The controller then stays locked (fail closed) until they can be read again.
+  bool _settingsUnavailable = false;
+  bool get settingsUnavailable => _settingsUnavailable;
+
   DateTime? _leftAt;
   bool get isInBackground => _leftAt != null;
 
   /// Cold start.
-  void start({required bool pinEnabled, required LockTimeout timeout}) {
+  void start({
+    required bool pinEnabled,
+    required LockTimeout timeout,
+    bool settingsUnavailable = false,
+  }) {
     this.pinEnabled = pinEnabled;
     this.timeout = timeout;
-    _locked = pinEnabled;
+    _settingsUnavailable = settingsUnavailable;
+    _locked = pinEnabled || settingsUnavailable;
     _leftAt = null;
   }
 
   /// Settings changed while running (PIN turned on/off, timeout changed).
-  void updateSettings({bool? pinEnabled, LockTimeout? timeout}) {
+  void updateSettings({bool? pinEnabled, LockTimeout? timeout, bool? settingsUnavailable}) {
+    if (settingsUnavailable == true) {
+      // Settings could not be read: lock now and stay locked until they can be.
+      _settingsUnavailable = true;
+      _locked = true;
+      _leftAt = null;
+      return;
+    }
+    if (settingsUnavailable == false && _settingsUnavailable) {
+      // Recovered: behave like a cold start with the freshly read settings.
+      _settingsUnavailable = false;
+      if (pinEnabled != null) this.pinEnabled = pinEnabled;
+      if (timeout != null) this.timeout = timeout;
+      _locked = this.pinEnabled;
+      _leftAt = null;
+      return;
+    }
     if (pinEnabled != null) this.pinEnabled = pinEnabled;
     if (timeout != null) this.timeout = timeout;
     if (!this.pinEnabled) {
@@ -61,6 +87,7 @@ class AppLockController {
   bool onForeground() {
     final left = _leftAt;
     _leftAt = null;
+    if (_settingsUnavailable) return true; // fail closed
     if (!pinEnabled) {
       _locked = false;
       return false;
@@ -74,6 +101,7 @@ class AppLockController {
   }
 
   void unlock() {
+    if (_settingsUnavailable) return; // a PIN cannot unlock an unknown security state
     _locked = false;
     _leftAt = null;
   }

@@ -22,6 +22,48 @@ if (flutterVersionName == null) {
     flutterVersionName = '1.0'
 }
 
+// ── Release signing ───────────────────────────────────────────────────────────
+// A real release key is configured ONLY from outside the repository:
+//   * android/key.properties (git-ignored; written by CI from GitHub Secrets, or
+//     created by hand locally - copy android/key.properties.example), or
+//   * the environment variables ANDROID_KEYSTORE_PATH, ANDROID_KEYSTORE_PASSWORD,
+//     ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD.
+// If NOTHING is provided, the release build is signed with the debug key exactly
+// as before, so local development keeps working without any secrets. If the
+// configuration is only PARTLY provided the build FAILS, so a half-configured
+// pipeline can never silently produce a debug-signed "release". No value is ever
+// printed. See docs/RELEASE_SIGNING.md.
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file('key.properties')
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withReader('UTF-8') { reader ->
+        keystoreProperties.load(reader)
+    }
+}
+
+def signingValue = { String property, String envVar ->
+    def value = keystoreProperties.getProperty(property) ?: System.getenv(envVar)
+    (value != null && !value.trim().isEmpty()) ? value : null
+}
+def releaseSigning = [
+    storeFile    : signingValue('storeFile', 'ANDROID_KEYSTORE_PATH'),
+    storePassword: signingValue('storePassword', 'ANDROID_KEYSTORE_PASSWORD'),
+    keyAlias     : signingValue('keyAlias', 'ANDROID_KEY_ALIAS'),
+    keyPassword  : signingValue('keyPassword', 'ANDROID_KEY_PASSWORD'),
+]
+def releaseSigningMissing = releaseSigning.findAll { it.value == null }.collect { it.key }
+def hasReleaseSigning = releaseSigningMissing.isEmpty()
+if (!hasReleaseSigning && releaseSigningMissing.size() < releaseSigning.size()) {
+    throw new GradleException("Release signing is only partly configured; missing: " +
+        releaseSigningMissing.join(', ') +
+        ". Provide all four values or none (see docs/RELEASE_SIGNING.md).")
+}
+if (hasReleaseSigning && !file(releaseSigning.storeFile).isFile()) {
+    throw new GradleException("The release keystore file does not exist: " + releaseSigning.storeFile)
+}
+def releaseSigningMode = hasReleaseSigning ? "RELEASE keystore" : "DEBUG key (no release signing configured)"
+println("FinanceFlow release signing: " + releaseSigningMode)
+
 android {
     // Application ID == namespace == MainActivity package == package_name in
     // google-services.json. Google Drive sign-in additionally requires an
@@ -53,14 +95,24 @@ android {
         versionName flutterVersionName
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            release {
+                storeFile file(releaseSigning.storeFile)
+                storePassword releaseSigning.storePassword
+                keyAlias releaseSigning.keyAlias
+                keyPassword releaseSigning.keyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: replace with a real release keystore before publishing.
-            // The debug key is used so `flutter build apk --release` works.
-            // NOTE: on GitHub-hosted runners the debug keystore is generated
-            // fresh on every run, so CI-built APKs get a different SHA-1 each
-            // time and Google sign-in will not work in them (see docs).
-            signingConfig signingConfigs.debug
+            // Release keystore when configured (see the top of this file);
+            // otherwise the debug key, so `flutter build apk --release` still works
+            // locally. NOTE: the debug key is NOT stable (GitHub-hosted runners create
+            // a new one on every run), so Google sign-in needs the release keystore.
+            signingConfig hasReleaseSigning ? signingConfigs.release : signingConfigs.debug
         }
     }
 }

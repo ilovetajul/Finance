@@ -3,6 +3,19 @@ import 'package:uuid/uuid.dart';
 import '../../data/local/database_helper.dart';
 import '../../domain/models/transaction.dart';
 
+/// Shown whenever someone tries to edit/delete a ledger entry that was generated
+/// from a debt transaction.
+const String kDebtLinkedMessage =
+    'এই লেনদেনটি দেনা-পাওনা থেকে তৈরি হয়েছে। এটি পরিবর্তন করতে দেনা-পাওনা বিভাগ ব্যবহার করুন।';
+
+/// Thrown when a debt-linked ledger entry is edited/deleted through the normal
+/// transaction path. Nothing has been changed when this is thrown.
+class LinkedTransactionException implements Exception {
+  String get userMessage => kDebtLinkedMessage;
+  @override
+  String toString() => 'LinkedTransactionException';
+}
+
 final transactionsProvider =
     AsyncNotifierProvider<TransactionNotifier, List<Transaction>>(
         TransactionNotifier.new);
@@ -36,11 +49,19 @@ class TransactionNotifier extends AsyncNotifier<List<Transaction>> {
 
   // edit নাম ব্যবহার করো — update নয়
   Future<void> edit(Transaction tx) async {
+    if (tx.isDebtLinked || await _db.isDebtLinkedTransaction(tx.id)) {
+      throw LinkedTransactionException();
+    }
     await _db.updateTransaction(tx);
     ref.invalidateSelf();
   }
 
   Future<void> remove(String id) async {
+    // Debt-generated entries are removed only together with their debt
+    // transaction (DatabaseHelper.deleteDebtTransaction / deletePersonCascade).
+    if (await _db.isDebtLinkedTransaction(id)) {
+      throw LinkedTransactionException();
+    }
     await _db.deleteTransaction(id);
     ref.invalidateSelf();
   }

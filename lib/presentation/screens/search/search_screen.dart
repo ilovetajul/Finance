@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/theme.dart';
 import '../../providers/transaction_provider.dart';
+import '../../debt_linked_guard.dart';
 import '../../../domain/models/transaction.dart';
 import '../edit_transaction/edit_transaction_screen.dart';
 
@@ -324,6 +325,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                             padding: const EdgeInsets.only(right: 20),
                             child: const Icon(Icons.delete_rounded,
                                 color: Colors.white)),
+                          // no confirmation dialog here (unchanged); debt-linked entries are blocked
+                          confirmDismiss: (_) async => !blockIfDebtLinked(context, tx),
                           onDismissed: (_) =>
                               ref.read(transactionsProvider.notifier).remove(tx.id),
                           child: Container(

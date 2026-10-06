@@ -6,6 +6,7 @@ import '../../../core/app_log.dart';
 import '../../../data/local/database_helper.dart';
 import '../../../app/theme.dart';
 import '../../providers/transaction_provider.dart';
+import '../../debt_linked_guard.dart';
 import '../../../domain/models/transaction.dart';
 
 // ── Model ─────────────────────────────────────────────────────────
@@ -454,7 +455,7 @@ class _CatDetailScreen extends ConsumerWidget {
                   final tx = liveTxs[i];
                   return Dismissible(
                     key: Key(tx.id), direction: DismissDirection.endToStart,
-                    confirmDismiss: (_) async => await showDialog<bool>(context: context,
+                    confirmDismiss: (_) async => blockIfDebtLinked(context, tx) ? false : await showDialog<bool>(context: context,
                       builder: (dCtx) => AlertDialog(
                         backgroundColor: const Color(0xFF141C2E),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),

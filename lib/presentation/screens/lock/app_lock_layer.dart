@@ -53,13 +53,25 @@ class _AppLockLayerState extends ConsumerState<AppLockLayer>
     } catch (e, st) {
       appLog('AppLockLayer.migrate', e, st);
     }
-    await ref.read(lockSettingsProvider.notifier).reload();
+    final loaded = await ref.read(lockSettingsProvider.notifier).reload();
     if (!mounted) return;
     final s = ref.read(lockSettingsProvider);
     setState(() {
-      _ctrl.start(pinEnabled: s.pinEnabled, timeout: s.timeout);
+      // A failed read is NEVER interpreted as "PIN disabled": the layer stays locked.
+      _ctrl.start(
+        pinEnabled: s.pinEnabled,
+        timeout: s.timeout,
+        settingsUnavailable: !loaded || s.loadFailed,
+      );
       _checking = false;
     });
+  }
+
+  /// Tries to read the security settings again (button, or automatically when the
+  /// app returns to the foreground while they are unavailable).
+  void _retry() {
+    setState(() => _checking = true);
+    _init();
   }
 
   @override
@@ -76,6 +88,12 @@ class _AppLockLayerState extends ConsumerState<AppLockLayer>
         if (_ctrl.pinEnabled) setState(() => _covered = true);
         break;
       case AppLifecycleState.resumed:
+        if (_ctrl.settingsUnavailable) {
+          // a transient read failure should not need manual intervention
+          setState(() => _covered = false);
+          _retry();
+          break;
+        }
         final locked = _ctrl.onForeground();
         if (locked) FocusManager.instance.primaryFocus?.unfocus();
         setState(() => _covered = false);
@@ -97,10 +115,13 @@ class _AppLockLayerState extends ConsumerState<AppLockLayer>
     ref.listen<LockSettings>(lockSettingsProvider, (prev, next) {
       if (_checking) return;
       setState(() => _ctrl.updateSettings(
-          pinEnabled: next.pinEnabled, timeout: next.timeout));
+          pinEnabled: next.pinEnabled,
+          timeout: next.timeout,
+          settingsUnavailable: next.loadFailed));
     });
 
-    final showPin = !_checking && _ctrl.locked;
+    final unavailable = !_checking && _ctrl.settingsUnavailable;
+    final showPin = !_checking && _ctrl.locked && !unavailable;
     final hideContent = _checking || _ctrl.locked || _covered;
 
     return Stack(
@@ -110,11 +131,62 @@ class _AppLockLayerState extends ConsumerState<AppLockLayer>
         Offstage(offstage: hideContent, child: widget.child),
         if (_checking)
           const Positioned.fill(child: _LockBackdrop(spinner: true))
+        else if (unavailable)
+          Positioned.fill(child: _SecurityUnavailableScreen(onRetry: _retry))
         else if (showPin)
           Positioned.fill(child: PinEntryScreen(onUnlocked: _onUnlocked))
         else if (_covered)
           const Positioned.fill(child: _LockBackdrop()),
       ],
+    );
+  }
+}
+
+/// Shown instead of the app when the security settings cannot be read. There is no
+/// way past it except reading the settings successfully (fail closed).
+class _SecurityUnavailableScreen extends StatelessWidget {
+  final VoidCallback onRetry;
+  const _SecurityUnavailableScreen({required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.bg,
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.lock_rounded, color: AppColors.rose, size: 44),
+                const SizedBox(height: 16),
+                const Text('নিরাপত্তা সেটিং পড়া যাচ্ছে না',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        fontFamily: 'Syne')),
+                const SizedBox(height: 10),
+                const Text(
+                    'আপনার ডেটা সুরক্ষিত রাখতে অ্যাপ লক করে রাখা হয়েছে। আবার চেষ্টা করুন।',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: AppColors.textMuted, fontSize: 13, height: 1.5)),
+                const SizedBox(height: 20),
+                ElevatedButton(
+                  onPressed: onRetry,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.gold,
+                    foregroundColor: const Color(0xFF0A0E1A),
+                  ),
+                  child: const Text('আবার চেষ্টা করুন'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

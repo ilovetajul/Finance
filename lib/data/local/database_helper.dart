@@ -203,6 +203,15 @@ class DatabaseHelper {
     await db.delete('transactions', where: 'id = ?', whereArgs: [id]);
   }
 
+  /// True if the STORED row [id] was generated from a debt transaction. Used as the
+  /// authoritative check so a stale in-memory copy can never bypass the protection.
+  Future<bool> isDebtLinkedTransaction(String id) async {
+    final db = await database;
+    final rows = await db.query('transactions',
+        columns: ['sourceId'], where: 'id = ?', whereArgs: [id], limit: 1);
+    return rows.isNotEmpty && rows.first['sourceId'] != null;
+  }
+
   /// Kept for compatibility. Prefer BackupService.restore (atomic, validated).
   Future<void> deleteAll() async {
     final db = await database;

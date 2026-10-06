@@ -1,3 +1,5 @@
+import 'package:financeflow/data/security/lock_timeout.dart';
+import 'package:financeflow/data/security/pin_service.dart';
 import 'package:financeflow/data/security/secret_store.dart';
 
 /// In-memory stand-in for the Keystore-backed store, with failure injection.
@@ -26,5 +28,26 @@ class FakeSecretStore implements SecretStore {
   @override
   Future<void> delete(String key) async {
     data.remove(key);
+  }
+}
+
+/// PinService whose SETTINGS reads (SharedPreferences) can be made to fail,
+/// simulating unreadable security state.
+class FlakyPinService extends PinService {
+  FlakyPinService({super.store, super.now, super.iterations});
+
+  bool failEnabledRead = false;
+  bool failTimeoutRead = false;
+
+  @override
+  Future<bool> isEnabled() async {
+    if (failEnabledRead) throw StateError('preferences unreadable');
+    return super.isEnabled();
+  }
+
+  @override
+  Future<LockTimeout> loadTimeout() async {
+    if (failTimeoutRead) throw StateError('preferences unreadable');
+    return super.loadTimeout();
   }
 }

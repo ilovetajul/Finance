@@ -232,4 +232,91 @@ void main() {
 
     await t.pumpWidget(const SizedBox()); // dispose so the countdown timer is cancelled
   });
+
+  group('settings unreadable (fail closed)', () {
+    const unavailableTitle = 'নিরাপত্তা সেটিং পড়া যাচ্ছে না';
+    const retryLabel = 'আবার চেষ্টা করুন';
+
+    testWidgets('PIN really enabled but settings unreadable: app stays locked, then PIN screen after retry', (t) async {
+      await boot(setPin: '1234');
+      final flaky = FlakyPinService(store: store, now: () => clock, iterations: 2)
+        ..failEnabledRead = true;
+      pins = flaky;
+      await pumpApp(t);
+
+      expect(find.text(secret), findsNothing); // financial UI is not exposed
+      expect(find.text(unavailableTitle), findsOneWidget);
+      expect(find.text(pinPrompt), findsNothing);
+
+      flaky.failEnabledRead = false; // the failure was transient
+      await t.tap(find.text(retryLabel));
+      await flush(t);
+
+      expect(find.text(unavailableTitle), findsNothing);
+      expect(find.text(pinPrompt), findsOneWidget); // PIN is enabled -> normal PIN screen
+      expect(find.text(secret), findsNothing);
+      await typePin(t, '1234');
+      expect(find.text(secret), findsOneWidget);
+    });
+
+    testWidgets('no PIN configured but settings unreadable: still locked (unknown is not "disabled"), opens after retry', (t) async {
+      await boot();
+      final flaky = FlakyPinService(store: store, now: () => clock, iterations: 2)
+        ..failEnabledRead = true;
+      pins = flaky;
+      await pumpApp(t);
+      expect(find.text(secret), findsNothing);
+      expect(find.text(unavailableTitle), findsOneWidget);
+
+      flaky.failEnabledRead = false;
+      await t.tap(find.text(retryLabel));
+      await flush(t);
+      expect(find.text(unavailableTitle), findsNothing);
+      expect(find.text(secret), findsOneWidget);
+    });
+
+    testWidgets('while the failure persists, a background trip and return cannot get past it', (t) async {
+      await boot();
+      final flaky = FlakyPinService(store: store, now: () => clock, iterations: 2)
+        ..failEnabledRead = true;
+      pins = flaky;
+      await pumpApp(t);
+
+      await goBackground(t, const Duration(hours: 1));
+      await comeBack(t); // automatic retry fails again
+      expect(find.text(secret), findsNothing);
+      expect(find.text(unavailableTitle), findsOneWidget);
+    });
+
+    testWidgets('a transient failure recovers automatically when the app returns to the foreground', (t) async {
+      await boot();
+      final flaky = FlakyPinService(store: store, now: () => clock, iterations: 2)
+        ..failEnabledRead = true;
+      pins = flaky;
+      await pumpApp(t);
+      expect(find.text(unavailableTitle), findsOneWidget);
+
+      flaky.failEnabledRead = false;
+      await goBackground(t, Duration.zero);
+      await comeBack(t);
+      expect(find.text(unavailableTitle), findsNothing);
+      expect(find.text(secret), findsOneWidget);
+    });
+
+    testWidgets('settings becoming unreadable while the app is open locks it', (t) async {
+      await boot();
+      final flaky = FlakyPinService(store: store, now: () => clock, iterations: 2);
+      pins = flaky;
+      await pumpApp(t);
+      expect(find.text(secret), findsOneWidget); // normal: PIN disabled, app open
+
+      flaky.failEnabledRead = true;
+      final container = ProviderScope.containerOf(t.element(find.byType(AppLockLayer)));
+      await container.read(lockSettingsProvider.notifier).reload();
+      await flush(t);
+
+      expect(find.text(secret), findsNothing);
+      expect(find.text(unavailableTitle), findsOneWidget);
+    });
+  });
 }

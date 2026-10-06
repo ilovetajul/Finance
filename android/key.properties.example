@@ -1,0 +1,11 @@
+# Template for LOCAL release signing. Copy to android/key.properties (that file is
+# git-ignored) and fill in your own values. NEVER commit real values.
+# In CI this file is written automatically from GitHub Secrets (see docs/RELEASE_SIGNING.md).
+#
+# storeFile: absolute path, or a path relative to android/app/
+# Backslashes in values are treated as escape characters by Java properties files;
+# write them doubled (\\) or use environment variables instead.
+storeFile=/absolute/path/to/financeflow-release.jks
+storePassword=CHANGE_ME
+keyAlias=CHANGE_ME
+keyPassword=CHANGE_ME

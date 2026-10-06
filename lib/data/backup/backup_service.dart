@@ -43,6 +43,44 @@ class BackupException implements Exception {
   String toString() => 'BackupException'; // never leaks details
 }
 
+/// One incoming record whose ID already exists with different content.
+class BackupConflict {
+  final String table; // transactions | debt_transactions | debt_persons | categories
+  final String id;
+  const BackupConflict(this.table, this.id);
+}
+
+/// Thrown by a Merge restore when at least one incoming record has the same ID as an
+/// existing record but materially different content. The merge is refused as a
+/// whole: the database transaction is rolled back and nothing has been changed.
+/// (Extends [BackupException], so existing UI code shows [userMessage] as is.)
+class BackupConflictException extends BackupException {
+  final List<BackupConflict> conflicts;
+  BackupConflictException(this.conflicts) : super(_describe(conflicts));
+
+  static const _names = {
+    'transactions': 'লেনদেন',
+    'debt_transactions': 'দেনা-পাওনা লেনদেন',
+    'debt_persons': 'দেনা-পাওনার ব্যক্তি',
+    'categories': 'category',
+  };
+
+  static String _describe(List<BackupConflict> c) {
+    final byTable = <String, int>{};
+    for (final x in c) {
+      byTable[x.table] = (byTable[x.table] ?? 0) + 1;
+    }
+    final parts = byTable.entries.map((e) => '${_names[e.key] ?? e.key}: ${e.value}').join(', ');
+    // No IDs or amounts in the message: it is shown to the user.
+    return 'Merge করা যায়নি: ${c.length}টি রেকর্ডের ID আগে থেকেই আছে, কিন্তু তথ্য আলাদা ($parts)। '
+        'কোনো ডেটা পরিবর্তন করা হয়নি। নিশ্চিত না হলে "Replace All" ব্যবহার করুন '
+        '(তার আগে স্বয়ংক্রিয়ভাবে নিরাপত্তা backup নেওয়া হবে)।';
+  }
+
+  @override
+  String toString() => 'BackupConflictException';
+}
+
 class Msg {
   Msg._();
   static const invalid =
@@ -327,6 +365,8 @@ class BackupService {
       });
       await _applySettings(b, mode);
       return report;
+    } on BackupConflictException {
+      rethrow; // already rolled back; keep the specific message
     } catch (e, st) {
       appLog('BackupService.restore', e, st);
       // SQLite already rolled the transaction back; data is unchanged and the
@@ -387,6 +427,13 @@ class BackupService {
   /// different id. Records with a different id but identical content are NOT
   /// treated as duplicates (that cannot be decided reliably).
   Future<RestoreReport> _merge(DatabaseExecutor txn, ParsedBackup b, String emergency) async {
+    // An existing record with the same ID but different content is an ID conflict.
+    // Refuse the whole merge BEFORE writing anything: ignoring such a record would
+    // leave the backup's other records (e.g. a ledger entry whose sourceId points at
+    // that ID) silently attached to the wrong, different existing record.
+    final conflicts = await _findMergeConflicts(txn, b);
+    if (conflicts.isNotEmpty) throw BackupConflictException(conflicts);
+
     Future<int> count(String t) async =>
         Sqflite.firstIntValue(await txn.rawQuery('SELECT COUNT(*) FROM $t')) ?? 0;
 
@@ -430,6 +477,66 @@ class BackupService {
       debtTransactions: await count('debt_transactions') - before['debt_transactions']!,
       emergencyBackupPath: emergency,
     );
+  }
+
+  /// Compares every incoming record with the existing record of the same ID.
+  /// Only meaningful fields are compared: cosmetic fields (icon, position) and
+  /// device-local ones (a person's photo path) are ignored.
+  Future<List<BackupConflict>> _findMergeConflicts(DatabaseExecutor txn, ParsedBackup b) async {
+    final conflicts = <BackupConflict>[];
+
+    Future<void> check(
+      String table,
+      List<Map<String, Object?>> incoming,
+      bool Function(Map<String, Object?> existing, Map<String, Object?> incoming) same,
+    ) async {
+      if (incoming.isEmpty) return;
+      final existing = {for (final r in await txn.query(table)) r['id'] as String: r};
+      for (final row in incoming) {
+        final current = existing[row['id']];
+        if (current != null && !same(current, row)) {
+          conflicts.add(BackupConflict(table, row['id'] as String));
+        }
+      }
+    }
+
+    await check('categories', b.categories,
+        (e, i) => _eq(e['type'], i['type']) && _eq(e['name'], i['name']));
+    await check('debt_persons', b.persons,
+        (e, i) => _eq(e['name'], i['name']) && _eq(e['phone'], i['phone']));
+    await check(
+        'debt_transactions',
+        b.debtTransactions,
+        (e, i) =>
+            _eq(e['personId'], i['personId']) &&
+            _eq(e['type'], i['type']) &&
+            _sameAmount(e['amount'], i['amount']) &&
+            _sameDate(e['date'], i['date']) &&
+            _eq(e['note'], i['note']));
+    await check(
+        'transactions',
+        b.transactions,
+        (e, i) =>
+            _eq(e['type'], i['type']) &&
+            _eq(e['category'], i['category']) &&
+            _sameAmount(e['amount'], i['amount']) &&
+            _sameDate(e['date'], i['date']) &&
+            _eq(e['note'], i['note']) &&
+            _eq(e['sourceId'], i['sourceId']));
+    return conflicts;
+  }
+
+  static String _txt(Object? v) => v == null ? '' : v.toString();
+  static bool _eq(Object? a, Object? b) => _txt(a) == _txt(b); // null and '' are the same
+  static bool _sameAmount(Object? a, Object? b) {
+    final x = (a as num?)?.toDouble(), y = (b as num?)?.toDouble();
+    return x != null && y != null && (x - y).abs() < 0.005;
+  }
+
+  static bool _sameDate(Object? a, Object? b) {
+    if (_txt(a) == _txt(b)) return true;
+    final x = DateTime.tryParse(_txt(a)), y = DateTime.tryParse(_txt(b));
+    return x != null && y != null && x.isAtSameMomentAs(y);
   }
 
   Future<void> _applySettings(ParsedBackup b, RestoreMode mode) async {

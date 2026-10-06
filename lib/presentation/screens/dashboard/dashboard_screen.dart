@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'dart:io';
 import '../../../app/theme.dart';
 import '../../providers/transaction_provider.dart';
+import '../../debt_linked_guard.dart';
 import '../../providers/debt_provider.dart';
 import '../../../domain/models/transaction.dart';
 import '../all_transactions/all_transactions_screen.dart';
@@ -673,6 +674,7 @@ class _TxTile extends ConsumerWidget {
         ),
       ),
       confirmDismiss: (direction) async {
+        if (blockIfDebtLinked(context, tx)) return false;
         return await showDialog<bool>(
           context: context,
           builder: (dCtx) {

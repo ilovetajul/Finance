@@ -168,6 +168,44 @@ class _EditTransactionScreenState
     final categories =
         allCategories.where((c) => c.type == _type).toList();
 
+    // Entries generated from a debt transaction are managed from the debt
+    // section only: show why, and offer no way to edit or delete here.
+    if (widget.transaction.isDebtLinked) {
+      return Scaffold(
+        backgroundColor: AppColors.bg,
+        appBar: AppBar(
+          backgroundColor: AppColors.bg,
+          title: const Text('Edit Transaction',
+            style: TextStyle(
+              color: AppColors.textPrimary,
+              fontFamily: 'Syne',
+              fontWeight: FontWeight.w700,
+              fontSize: 18,
+            )),
+          leading: IconButton(
+            onPressed: () => Navigator.pop(context),
+            icon: const Icon(Icons.arrow_back_ios_rounded,
+                color: AppColors.textPrimary)),
+        ),
+        body: const Center(
+          child: Padding(
+            padding: EdgeInsets.all(28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.link_rounded, color: AppColors.gold, size: 40),
+                SizedBox(height: 16),
+                Text(kDebtLinkedMessage,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: AppColors.textPrimary, fontSize: 14, height: 1.5)),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(

@@ -1,0 +1,6 @@
+# Release signing material must NEVER be committed (see docs/RELEASE_SIGNING.md)
+*.jks
+*.keystore
+*.p12
+android/key.properties
+key.properties

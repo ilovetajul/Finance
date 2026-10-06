@@ -127,4 +127,58 @@ void main() {
       expect(c.onForeground(), true);
     });
   });
+
+  group('settings unavailable (fail closed)', () {
+    test('normal start is unchanged: PIN on -> locked, PIN off -> not locked', () {
+      c.start(pinEnabled: true, timeout: LockTimeout.never);
+      expect(c.locked, true);
+      expect(c.settingsUnavailable, false);
+      c.start(pinEnabled: false, timeout: LockTimeout.never);
+      expect(c.locked, false);
+    });
+
+    test('unreadable settings at start: locked even though no PIN is known', () {
+      c.start(pinEnabled: false, timeout: LockTimeout.never, settingsUnavailable: true);
+      expect(c.locked, true);
+      expect(c.settingsUnavailable, true);
+    });
+
+    test('unlock() cannot open an unknown security state', () {
+      c.start(pinEnabled: false, timeout: LockTimeout.never, settingsUnavailable: true);
+      c.unlock();
+      expect(c.locked, true);
+    });
+
+    test('a background trip does not unlock it (even with timeout never / PIN flag false)', () {
+      c.start(pinEnabled: false, timeout: LockTimeout.never, settingsUnavailable: true);
+      c.onBackground();
+      now = now.add(const Duration(hours: 1));
+      expect(c.onForeground(), true);
+      expect(c.locked, true);
+    });
+
+    test('settings becoming unreadable while the app is open locks it at once', () {
+      started(LockTimeout.minute1);
+      expect(c.locked, false);
+      c.updateSettings(settingsUnavailable: true);
+      expect(c.locked, true);
+      expect(c.settingsUnavailable, true);
+    });
+
+    test('recovery with PIN disabled opens the app', () {
+      c.start(pinEnabled: false, timeout: LockTimeout.never, settingsUnavailable: true);
+      c.updateSettings(pinEnabled: false, timeout: LockTimeout.never, settingsUnavailable: false);
+      expect(c.settingsUnavailable, false);
+      expect(c.locked, false);
+    });
+
+    test('recovery with PIN enabled keeps the app locked (cold-start behaviour); the PIN then unlocks', () {
+      c.start(pinEnabled: false, timeout: LockTimeout.never, settingsUnavailable: true);
+      c.updateSettings(pinEnabled: true, timeout: LockTimeout.minute1, settingsUnavailable: false);
+      expect(c.settingsUnavailable, false);
+      expect(c.locked, true);
+      c.unlock();
+      expect(c.locked, false);
+    });
+  });
 }

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/theme.dart';
 import '../../providers/transaction_provider.dart';
+import '../../debt_linked_guard.dart';
 import '../../../domain/models/transaction.dart';
 import '../edit_transaction/edit_transaction_screen.dart';
 
@@ -133,6 +134,7 @@ class _TxTile extends ConsumerWidget {
       ),
       // ── Confirm before delete ─────────────────────────────────
       confirmDismiss: (direction) async {
+        if (blockIfDebtLinked(context, tx)) return false;
         return await showDialog<bool>(
           context: context,
           builder: (dCtx) => AlertDialog(

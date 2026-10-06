@@ -38,6 +38,49 @@ jobs:
           mkdir -p logs
           sudo apt-get update -y >/dev/null && sudo apt-get install -y libsqlite3-dev >/dev/null   # host SQLite for sqflite_common_ffi tests
 
+      # Release signing comes ONLY from repository secrets (see docs/RELEASE_SIGNING.md). With no secrets the release APKs are
+      # signed with the debug key exactly as before. Partly-configured secrets fail the job on purpose. No secret value is
+      # ever printed; the decoded keystore and android/key.properties exist only on this runner and are removed at the end.
+      - name: Prepare release signing (only when all four secrets exist)
+        id: signing_setup
+        env:
+          KS_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set +x
+          esc() { printf '%s' "$1" | sed -e 's/\\/\\\\/g'; }   # Java .properties files treat a backslash as an escape
+          present=0; missing=""
+          if [ -n "$KS_BASE64" ];   then present=$((present + 1)); else missing="$missing ANDROID_KEYSTORE_BASE64"; fi
+          if [ -n "$KS_PASSWORD" ]; then present=$((present + 1)); else missing="$missing ANDROID_KEYSTORE_PASSWORD"; fi
+          if [ -n "$KEY_ALIAS" ];   then present=$((present + 1)); else missing="$missing ANDROID_KEY_ALIAS"; fi
+          if [ -n "$KEY_PASSWORD" ]; then present=$((present + 1)); else missing="$missing ANDROID_KEY_PASSWORD"; fi
+
+          if [ "$present" -eq 0 ]; then
+            echo "Release signing: NOT configured - the release APKs are signed with the DEBUG key." | tee -a "$GITHUB_STEP_SUMMARY"
+          elif [ "$present" -lt 4 ]; then
+            echo "::error title=Release signing is partly configured::Missing secret(s):$missing. Set all four secrets or none."
+            exit 1
+          else
+            case "$KS_PASSWORD$KEY_ALIAS$KEY_PASSWORD" in
+              *$'\n'*|*$'\r'*) echo "::error title=Invalid signing secret::A signing secret contains a line break."; exit 1 ;;
+            esac
+            umask 077
+            if ! printf '%s' "$KS_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore" 2>/dev/null || [ ! -s "$RUNNER_TEMP/release.keystore" ]; then
+              rm -f "$RUNNER_TEMP/release.keystore"
+              echo "::error title=Invalid keystore secret::ANDROID_KEYSTORE_BASE64 is not valid base64 (or is empty)."
+              exit 1
+            fi
+            {
+              printf 'storeFile=%s\n' "$RUNNER_TEMP/release.keystore"
+              printf 'storePassword=%s\n' "$(esc "$KS_PASSWORD")"
+              printf 'keyAlias=%s\n' "$(esc "$KEY_ALIAS")"
+              printf 'keyPassword=%s\n' "$(esc "$KEY_PASSWORD")"
+            } > android/key.properties
+            echo "Release signing: ENABLED - the release APKs are signed with the release keystore from the secrets (values are not printed)." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Environment versions
         id: env_versions
         continue-on-error: true
@@ -714,6 +757,10 @@ jobs:
           path: apk-out/release/*.apk
           if-no-files-found: warn
           retention-days: 30
+
+      - name: Remove signing material
+        if: always()
+        run: rm -f android/key.properties "$RUNNER_TEMP/release.keystore"
 
       # ── The ONLY step that decides pass/fail. Runs last. It reads the real
       # outcome of every required step: success = PASS; failure, cancelled,
