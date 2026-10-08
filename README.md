@@ -16,7 +16,7 @@ A personal finance manager for Android, built with Flutter. It tracks daily inco
 | PIN lock with background lock timeout | Implemented | Salted PBKDF2 hash in secure storage. See [Security](#security). |
 | Google Drive backup | Implemented and **manually verified** (before the Phase-1 patch) | Connecting the Google account, uploading a Drive backup and using the Drive backup were tested by hand on a CI-built APK. The Phase-1 patch did not modify this code, but it has **not been re-tested** since. No automated Drive tests exist. Needs external Google Cloud setup. See [Google Drive](#google-drive-backup). |
 | PDF export screen | Code exists, **not reachable from the UI** | No screen currently navigates to it. See [Known Limitations](#known-limitations). |
-| Automated tests | **146 declared** test cases in 9 files | These are declarations in the source, **not executed or passed results**; the Phase-1 tests have never been run. Coverage has **not** been measured. See [Testing & CI](#testing--ci). |
+| Automated tests | **153 declared** test cases in 9 files | These are declarations in the source, **not executed or passed results**; the Phase-1 tests have never been run. Coverage has **not** been measured. See [Testing & CI](#testing--ci). |
 | Release signing | Supported via GitHub Secrets or `android/key.properties`; **not configured yet** | Without secrets the release APK is signed with the debug key. The real Gradle signing path has **not been verified by an actual build** yet. See [`docs/RELEASE_SIGNING.md`](docs/RELEASE_SIGNING.md). |
 | Phase-1 patch (debt-linked protection, Merge conflict refusal, fail-closed App Lock, release-signing support) | **Implemented in code, awaiting CI verification** | `flutter analyze`, `flutter test` and the Android build have **not been run** against it. See [Phase-1 patch status](#phase-1-patch-status). |
 | GitHub Actions verification workflow | Present | A **previous** CI run (before the Phase-1 patch) passed the required checks; the **current** repository has not been through CI. Results are not embedded in this README; see the Actions tab. |
@@ -333,7 +333,7 @@ The database tests use `sqflite_common_ffi`, which needs the SQLite library on t
 
 ### Automated tests
 
-`flutter test` runs the files in `test/`. The table counts `test(...)` / `testWidgets(...)` **declarations** in the source: **146 declared cases in 9 files**. These are **not** executed or passed results and not a coverage figure, and loops inside a test are not counted separately. Before the Phase-1 patch the suite passed in CI; the tests added or changed by the Phase-1 patch (`debt_linked_transactions_test.dart`, `lock_settings_notifier_test.dart`, and the new cases in `backup_service_test.dart`, `app_lock_controller_test.dart` and `app_lock_widget_test.dart`) have **never been executed**.
+`flutter test` runs the files in `test/`. The table counts `test(...)` / `testWidgets(...)` **declarations** in the source: **153 declared cases in 9 files**. These are **not** executed or passed results and not a coverage figure, and loops inside a test are not counted separately. Before the Phase-1 patch the suite passed in CI; the tests added or changed by the Phase-1 patch (`debt_linked_transactions_test.dart`, `lock_settings_notifier_test.dart`, and the new cases in `backup_service_test.dart`, `app_lock_controller_test.dart` and `app_lock_widget_test.dart`) have **never been executed**.
 
 | File | Declared cases | What it covers |
 |---|---|---|
@@ -341,12 +341,12 @@ The database tests use `sqflite_common_ffi`, which needs the SQLite library on t
 | `database_test.dart` | 13 | Transaction add/edit/delete; null-note handling; debt balance; foreign key; person cascade delete and rollback; linked ledger entries; atomic debt + ledger insert; v1 → v2 schema migration; SharedPreferences → SQLite migration (including orphans and corrupt data). |
 | `backup_service_test.dart` | 24 | Backup contents and file name; PIN data never exported; validation (garbage, missing parts, bad amounts/dates/types, duplicate IDs, dangling references, newer version); legacy upgrade; Replace and Merge; emergency backup; rollback on failure; date preservation; **Merge ID conflicts** (same ID with same/different content, `sourceId` pointing at a conflicted record, normal merge, Replace unaffected, per-record-type conflicts, cosmetic differences ignored). |
 | `pin_service_test.dart` | 34 | PBKDF2 test vectors; hash-only storage; legacy-PIN migration and no-lock-out cases; wrong-attempt throttling; missing/unreadable credential; timeout setting. |
-| `app_lock_controller_test.dart` | 23 | Cold start, every timeout at its boundary, clock moved backwards, unlock, setting changes, and the fail-closed state (unreadable settings). |
+| `app_lock_controller_test.dart` | 30 | Cold start, every timeout at its boundary, clock moved backwards, unlock, setting changes, and the fail-closed state (unreadable settings), including that the controller itself stays locked even if a caller omits the `settingsUnavailable` flag. |
 | `app_lock_widget_test.dart` | 17 | Lock screen and content hiding, background/return behaviour, pushed screens staying covered, legacy PIN, credential-missing notice, throttled input, and fail-closed behaviour when the settings cannot be read (retry, automatic retry, failure while the app is open). |
 | `lock_settings_notifier_test.dart` | 6 | Lock settings loading: PIN disabled/enabled, read failure flagged (never read as "PIN disabled"), recovery. |
 | `debt_linked_transactions_test.dart` | 12 | Debt-linked ledger entries cannot be edited or deleted through the provider (including a stale-copy bypass attempt); ordinary entries still can; deleting the debt entry or person still removes linked entries; Edit screen notice and the swipe-delete guard. |
 | `app_log_test.dart` | 8 | Privacy-safe error description used for Google sign-in diagnostics (keeps error codes, removes e-mails and tokens, truncates). |
-| **Total** | **146** | **Declared cases only; not executed or passed results.** |
+| **Total** | **153** | **Declared cases only; not executed or passed results.** |
 
 Not covered by automated tests: most screens' own logic (dashboard, reports, search, add form, debt UI), the category provider, Google Drive, PDF export, the Gradle release-signing logic, and the CI signing step beyond local simulation.
 
@@ -437,7 +437,7 @@ How to read a run:
 * APK size measurement (previous CI run; see [APK size](#apk-size))
 * Debt person deletion without orphan records; linked ledger entries; safe amount parsing and category/type validation on Add and Edit
 * Android project files (Gradle, manifest, resources, launcher icons) committed
-* Automated tests: 9 files, 146 **declared** cases (not executed results)
+* Automated tests: 9 files, 153 **declared** cases (not executed results)
 * Phase-1 code changes (written; see below)
 
 **Phase-1 status: implemented in code, awaiting actual CI verification**

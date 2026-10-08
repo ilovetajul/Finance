@@ -66,6 +66,15 @@ class AppLockController {
       _leftAt = null;
       return;
     }
+    if (_settingsUnavailable) {
+      // Fail closed no matter what the caller passes: while the security settings
+      // are unreadable, the ONLY way out is an explicit settingsUnavailable: false.
+      // Values passed without that flag are untrusted and are ignored, so omitting
+      // the flag (or passing pinEnabled: false) can never clear the locked state.
+      _locked = true;
+      _leftAt = null;
+      return;
+    }
     if (pinEnabled != null) this.pinEnabled = pinEnabled;
     if (timeout != null) this.timeout = timeout;
     if (!this.pinEnabled) {

@@ -110,8 +110,9 @@ android {
         release {
             // Release keystore when configured (see the top of this file);
             // otherwise the debug key, so `flutter build apk --release` still works
-            // locally. NOTE: the debug key is NOT stable (GitHub-hosted runners create
-            // a new one on every run), so Google sign-in needs the release keystore.
+            // locally. NOTE: the debug key may not be stable across CI runs (not
+            // verified) and must not be relied on for production Google OAuth or
+            // release distribution; use the release keystore for those.
             signingConfig hasReleaseSigning ? signingConfigs.release : signingConfigs.debug
         }
     }

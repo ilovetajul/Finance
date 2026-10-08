@@ -180,5 +180,82 @@ void main() {
       c.unlock();
       expect(c.locked, false);
     });
+
+    test('unavailable + updateSettings(pinEnabled: false) WITHOUT the flag stays locked', () {
+      c.start(pinEnabled: false, timeout: LockTimeout.never, settingsUnavailable: true);
+      c.updateSettings(pinEnabled: false);
+      expect(c.locked, true);
+      expect(c.settingsUnavailable, true);
+    });
+
+    test('unavailable + any updateSettings call that omits the flag stays locked', () {
+      c.start(pinEnabled: true, timeout: LockTimeout.minute1, settingsUnavailable: true);
+      c.updateSettings();
+      expect(c.locked, true);
+      c.updateSettings(timeout: LockTimeout.never);
+      expect(c.locked, true);
+      c.updateSettings(pinEnabled: false, timeout: LockTimeout.immediately);
+      expect(c.locked, true);
+      expect(c.settingsUnavailable, true);
+    });
+
+    test('unavailable that began while the app was open: updateSettings(pinEnabled: false) cannot reopen it', () {
+      started(LockTimeout.minute1);
+      expect(c.locked, false);
+      c.updateSettings(settingsUnavailable: true);
+      expect(c.locked, true);
+      c.updateSettings(pinEnabled: false);
+      expect(c.locked, true);
+    });
+
+    test('unavailable + unlock attempt (also after an omitted-flag update) stays locked', () {
+      c.start(pinEnabled: false, timeout: LockTimeout.never, settingsUnavailable: true);
+      c.unlock();
+      expect(c.locked, true);
+      c.updateSettings(pinEnabled: false);
+      c.unlock();
+      expect(c.locked, true);
+      expect(c.settingsUnavailable, true);
+    });
+
+    test('values passed without the flag are ignored: the explicit recovery uses the freshly read settings', () {
+      c.start(pinEnabled: false, timeout: LockTimeout.never, settingsUnavailable: true);
+      c.updateSettings(pinEnabled: false); // ignored while unavailable
+      c.updateSettings(pinEnabled: true, timeout: LockTimeout.minute1, settingsUnavailable: false);
+      expect(c.settingsUnavailable, false);
+      expect(c.pinEnabled, true);
+      expect(c.timeout, LockTimeout.minute1);
+      expect(c.locked, true); // PIN enabled -> cold-start behaviour
+    });
+
+    test('recovery is still possible after omitted-flag calls: PIN disabled opens the app', () {
+      c.start(pinEnabled: true, timeout: LockTimeout.never, settingsUnavailable: true);
+      c.updateSettings(pinEnabled: false);
+      expect(c.locked, true);
+      c.updateSettings(pinEnabled: false, timeout: LockTimeout.never, settingsUnavailable: false);
+      expect(c.settingsUnavailable, false);
+      expect(c.locked, false);
+    });
+
+    test('normal (settings available) behaviour is unchanged by the fail-closed guard', () {
+      // PIN turned off while the app is locked -> opens
+      c.start(pinEnabled: true, timeout: LockTimeout.never);
+      expect(c.locked, true);
+      c.updateSettings(pinEnabled: false);
+      expect(c.locked, false);
+      expect(c.settingsUnavailable, false);
+      // PIN turned on during the session does not lock immediately
+      c.updateSettings(pinEnabled: true);
+      expect(c.locked, false);
+      // an explicit "available" flag changes nothing when it was never unavailable
+      c.updateSettings(pinEnabled: true, settingsUnavailable: false);
+      expect(c.locked, false);
+      // timeout change while available is applied
+      c.updateSettings(timeout: LockTimeout.seconds30);
+      expect(c.timeout, LockTimeout.seconds30);
+      // and the lifecycle still locks by timeout
+      c.unlock();
+      expect(leaveAndReturn(const Duration(seconds: 31)), true);
+    });
   });
 }
