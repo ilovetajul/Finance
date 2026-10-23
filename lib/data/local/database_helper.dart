@@ -28,6 +28,8 @@
 // ── Foreign keys ────────────────────────────────────────────────────────────
 // PRAGMA foreign_keys = ON is set in onConfigure on every connection.
 
+import 'dart:convert';
+
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import '../../domain/models/transaction.dart' as model;
@@ -42,6 +44,115 @@ class PersonDeletionSummary {
     required this.debtTransactionCount,
     required this.balance,
     required this.linkedLedgerCount,
+  });
+}
+
+/// Category name reserved for the debt ledger. It mirrors `kDebtLedgerCategory`
+/// in debt_provider.dart (duplicated so the data layer does not import
+/// presentation code). A category may not be renamed to this name.
+const String kReservedCategoryName = 'দেনা-পাওনা';
+
+/// Why a category rename/delete was refused. A refusal never changes any row.
+enum CategoryBlockReason {
+  /// No category row with the given id.
+  categoryNotFound,
+
+  /// The stored row's name or type differs from what the caller expected.
+  staleCategory,
+
+  /// The new name is empty after trimming.
+  blankName,
+
+  /// The trimmed new name is identical to the current name (nothing to do).
+  nameUnchanged,
+
+  /// The new name is [kReservedCategoryName] (trimmed, case-insensitive).
+  reservedName,
+
+  /// At least one transaction of the same type uses the old name.
+  oldNameHasTransactions,
+
+  /// At least one transaction of the same type already uses the new name.
+  targetNameHasTransactions,
+
+  /// Another category of the same type already has the new name.
+  duplicateCategoryName,
+
+  /// The state changed after the preview that produced `expectedSnapshot`.
+  staleSnapshot,
+}
+
+/// Read-only description of whether a category rename/delete is currently
+/// safe. Produced by [DatabaseHelper.previewCategoryChange]; it never writes.
+class CategoryChangePreview {
+  final String categoryId;
+
+  /// Stored name/type of the category, or null when it was not found.
+  final String? categoryName;
+  final String? categoryType;
+
+  /// Ids of same-type transactions that use the old / target name.
+  final List<String> oldNameTransactionIds;
+  final List<String> targetNameTransactionIds;
+
+  /// How many of those transactions have a non-null sourceId. A NULL sourceId
+  /// does NOT prove a transaction is ordinary (legacy ledger entries have none).
+  final int oldNameDebtLinkedCount;
+  final int targetNameDebtLinkedCount;
+
+  /// Ids of OTHER same-type categories that already have the target name.
+  final List<String> duplicateCategoryIds;
+
+  /// Every rule that currently blocks the operation (empty = safe right now).
+  final List<CategoryBlockReason> reasons;
+
+  /// Opaque fingerprint of the relevant state. Pass it back as
+  /// `expectedSnapshot` so the write is refused if that state changed.
+  final String snapshot;
+
+  const CategoryChangePreview({
+    required this.categoryId,
+    required this.categoryName,
+    required this.categoryType,
+    required this.oldNameTransactionIds,
+    required this.targetNameTransactionIds,
+    required this.oldNameDebtLinkedCount,
+    required this.targetNameDebtLinkedCount,
+    required this.duplicateCategoryIds,
+    required this.reasons,
+    required this.snapshot,
+  });
+
+  bool get isSafe => reasons.isEmpty;
+}
+
+/// Outcome of [DatabaseHelper.renameCategorySafely] /
+/// [DatabaseHelper.deleteCategorySafely]. Unexpected database errors are NOT
+/// reported here: they are thrown (and the transaction is rolled back).
+class CategoryChangeResult {
+  /// Empty when the change was applied; otherwise why it was refused.
+  final List<CategoryBlockReason> reasons;
+  const CategoryChangeResult(this.reasons);
+  bool get ok => reasons.isEmpty;
+}
+
+/// Everything the category safety rules look at, read through one executor.
+class _CategoryState {
+  final Map<String, Object?>? row;
+  final List<String> oldTxIds;
+  final int oldLinked;
+  final List<String> targetTxIds;
+  final int targetLinked;
+  final List<String> targetCategoryIds;
+  final String snapshot;
+  const _CategoryState({
+    required this.row,
+    required this.oldTxIds,
+    required this.oldLinked,
+    required this.targetTxIds,
+    required this.targetLinked,
+    required this.targetCategoryIds,
+    required this.snapshot,
   });
 }
 
@@ -252,6 +363,241 @@ class DatabaseHelper {
   Future<void> deleteCategoryRow(String id) async {
     final db = await database;
     await db.delete('categories', where: 'id = ?', whereArgs: [id]);
+  }
+
+  // ── safe category rename / delete ─────────────────────────────────────────
+  // Transactions point at a category only by NAME (and type); there is no id or
+  // foreign key. Renaming or deleting a category row that transactions still
+  // use would orphan them, and `sourceId IS NULL` cannot prove a transaction is
+  // not an old debt-ledger entry. So these methods never touch `transactions`:
+  // they refuse unless NO same-type transaction uses the old (or, for rename,
+  // the target) name. Every rule is re-checked inside one database transaction.
+
+  /// Trim + case-insensitive key used to compare category names.
+  static String normalizeCategoryName(String name) => name.trim().toLowerCase();
+
+  /// Read-only. Reports whether renaming (when [newName] is given) or deleting
+  /// (when it is null) the category [categoryId] is safe right now. Never writes.
+  /// The reads are not one atomic snapshot; the write methods re-validate.
+  Future<CategoryChangePreview> previewCategoryChange({
+    required String categoryId,
+    required String expectedName,
+    required String expectedType,
+    String? newName,
+  }) async {
+    final db = await database;
+    final s = await _readCategoryState(db,
+        categoryId: categoryId,
+        expectedName: expectedName,
+        expectedType: expectedType,
+        newName: newName);
+    final reasons = _evaluateCategoryChange(s,
+        expectedName: expectedName,
+        expectedType: expectedType,
+        newName: newName);
+    return CategoryChangePreview(
+      categoryId: categoryId,
+      categoryName: s.row?['name'] as String?,
+      categoryType: s.row?['type'] as String?,
+      oldNameTransactionIds: s.oldTxIds,
+      targetNameTransactionIds: s.targetTxIds,
+      oldNameDebtLinkedCount: s.oldLinked,
+      targetNameDebtLinkedCount: s.targetLinked,
+      duplicateCategoryIds: s.targetCategoryIds,
+      reasons: reasons,
+      snapshot: s.snapshot,
+    );
+  }
+
+  /// Renames a category ONLY if nothing of the same type uses the old or the
+  /// new name. Changes the `categories` row's name and nothing else (icon,
+  /// position and every transaction row stay untouched). Validation and the
+  /// update run in ONE database transaction; any refusal changes no row and an
+  /// unexpected error rolls everything back and is rethrown.
+  ///
+  /// [expectedSnapshot] (from [previewCategoryChange] with the same [newName])
+  /// makes the call refuse if the relevant state changed since the preview.
+  Future<CategoryChangeResult> renameCategorySafely({
+    required String categoryId,
+    required String expectedName,
+    required String expectedType,
+    required String newName,
+    String? expectedSnapshot,
+  }) async {
+    final db = await database;
+    return db.transaction<CategoryChangeResult>((txn) async {
+      final s = await _readCategoryState(txn,
+          categoryId: categoryId,
+          expectedName: expectedName,
+          expectedType: expectedType,
+          newName: newName);
+      final reasons = _evaluateCategoryChange(s,
+          expectedName: expectedName,
+          expectedType: expectedType,
+          newName: newName);
+      if (expectedSnapshot != null && expectedSnapshot != s.snapshot) {
+        reasons.add(CategoryBlockReason.staleSnapshot);
+      }
+      if (reasons.isNotEmpty) return CategoryChangeResult(reasons);
+
+      final n = await txn.update('categories', {'name': newName.trim()},
+          where: 'id = ? AND name = ? AND type = ?',
+          whereArgs: [categoryId, expectedName, expectedType]);
+      if (n != 1) {
+        throw StateError('category changed during rename'); // forces rollback
+      }
+      return const CategoryChangeResult([]);
+    });
+  }
+
+  /// Deletes a category row ONLY if no same-type transaction uses its name
+  /// (whatever its sourceId). Never deletes or changes a transaction. Same
+  /// transaction/snapshot semantics as [renameCategorySafely].
+  Future<CategoryChangeResult> deleteCategorySafely({
+    required String categoryId,
+    required String expectedName,
+    required String expectedType,
+    String? expectedSnapshot,
+  }) async {
+    final db = await database;
+    return db.transaction<CategoryChangeResult>((txn) async {
+      final s = await _readCategoryState(txn,
+          categoryId: categoryId,
+          expectedName: expectedName,
+          expectedType: expectedType);
+      final reasons = _evaluateCategoryChange(s,
+          expectedName: expectedName, expectedType: expectedType);
+      if (expectedSnapshot != null && expectedSnapshot != s.snapshot) {
+        reasons.add(CategoryBlockReason.staleSnapshot);
+      }
+      if (reasons.isNotEmpty) return CategoryChangeResult(reasons);
+
+      final n = await txn.delete('categories',
+          where: 'id = ? AND name = ? AND type = ?',
+          whereArgs: [categoryId, expectedName, expectedType]);
+      if (n != 1) {
+        throw StateError('category changed during delete'); // forces rollback
+      }
+      return const CategoryChangeResult([]);
+    });
+  }
+
+  /// Reads (never writes) all state the safety rules depend on. Name matching
+  /// is done in Dart (trim + case-insensitive) and always within ONE type, so an
+  /// Income row never counts for an Expense category and vice versa.
+  static Future<_CategoryState> _readCategoryState(
+    DatabaseExecutor ex, {
+    required String categoryId,
+    required String expectedName,
+    required String expectedType,
+    String? newName,
+  }) async {
+    final rows = await ex.query('categories',
+        where: 'id = ?', whereArgs: [categoryId], limit: 1);
+    final row = rows.isEmpty ? null : rows.first;
+
+    final oldKey = normalizeCategoryName(expectedName);
+    final newKey = newName == null ? null : normalizeCategoryName(newName);
+    final matchTarget = newKey != null && newKey.isNotEmpty;
+
+    final txRows = await ex.query('transactions',
+        columns: ['id', 'category', 'sourceId'],
+        where: 'type = ?',
+        whereArgs: [expectedType]);
+    final oldTx = <String>[];
+    final targetTx = <String>[];
+    var oldLinked = 0;
+    var targetLinked = 0;
+    for (final r in txRows) {
+      final key = normalizeCategoryName(r['category'] as String);
+      final linked = r['sourceId'] != null;
+      if (key == oldKey) {
+        oldTx.add(r['id'] as String);
+        if (linked) oldLinked++;
+      }
+      if (matchTarget && key == newKey) {
+        targetTx.add(r['id'] as String);
+        if (linked) targetLinked++;
+      }
+    }
+
+    final catRows = await ex.query('categories',
+        columns: ['id', 'name'], where: 'type = ?', whereArgs: [expectedType]);
+    final targetCats = <String>[];
+    if (matchTarget) {
+      for (final r in catRows) {
+        if (r['id'] != categoryId &&
+            normalizeCategoryName(r['name'] as String) == newKey) {
+          targetCats.add(r['id'] as String);
+        }
+      }
+    }
+
+    oldTx.sort();
+    targetTx.sort();
+    targetCats.sort();
+    // The fingerprint holds the matching ids, not just their counts, so a
+    // transaction that is replaced while the count stays equal is detected.
+    final snapshot = jsonEncode([
+      row == null ? null : [row['id'], row['name'], row['type']],
+      expectedName,
+      expectedType,
+      newKey ?? '',
+      oldTx,
+      oldLinked,
+      targetTx,
+      targetLinked,
+      targetCats,
+    ]);
+    return _CategoryState(
+      row: row,
+      oldTxIds: oldTx,
+      oldLinked: oldLinked,
+      targetTxIds: targetTx,
+      targetLinked: targetLinked,
+      targetCategoryIds: targetCats,
+      snapshot: snapshot,
+    );
+  }
+
+  /// Every rule that currently blocks the change (empty list = safe).
+  static List<CategoryBlockReason> _evaluateCategoryChange(
+    _CategoryState s, {
+    required String expectedName,
+    required String expectedType,
+    String? newName,
+  }) {
+    final reasons = <CategoryBlockReason>[];
+    final row = s.row;
+    if (row == null) {
+      reasons.add(CategoryBlockReason.categoryNotFound);
+    } else if (row['name'] != expectedName || row['type'] != expectedType) {
+      reasons.add(CategoryBlockReason.staleCategory);
+    }
+    if (newName != null) {
+      final trimmed = newName.trim();
+      if (trimmed.isEmpty) {
+        reasons.add(CategoryBlockReason.blankName);
+      } else {
+        if (trimmed == expectedName) {
+          reasons.add(CategoryBlockReason.nameUnchanged);
+        }
+        if (normalizeCategoryName(trimmed) ==
+            normalizeCategoryName(kReservedCategoryName)) {
+          reasons.add(CategoryBlockReason.reservedName);
+        }
+        if (s.targetTxIds.isNotEmpty) {
+          reasons.add(CategoryBlockReason.targetNameHasTransactions);
+        }
+        if (s.targetCategoryIds.isNotEmpty) {
+          reasons.add(CategoryBlockReason.duplicateCategoryName);
+        }
+      }
+    }
+    if (s.oldTxIds.isNotEmpty) {
+      reasons.add(CategoryBlockReason.oldNameHasTransactions);
+    }
+    return reasons;
   }
 
   // ── debt ──────────────────────────────────────────────────────────────────
