@@ -46,20 +46,152 @@ class CategoryNotifier extends StateNotifier<List<AppCategory>> {
     }
   }
 
-  Future<void> add(AppCategory cat) async {
-    await _db.insertCategoryRow(cat.toJson());
-    await load();
+  /// Quick, in-memory name check for the Add/Edit sheets. Returns a user-facing
+  /// message, or null if the name looks acceptable. For rename the database
+  /// layer ([DatabaseHelper.renameCategorySafely]) is the final authority.
+  String? validateName(String raw, TransactionType type, {String? excludeId}) {
+    final name = raw.trim();
+    if (name.isEmpty) return 'নাম ফাঁকা রাখা যাবে না।';
+    final key = DatabaseHelper.normalizeCategoryName(name);
+    if (key == DatabaseHelper.normalizeCategoryName(kReservedCategoryName)) {
+      return '"$kReservedCategoryName" নামটি সংরক্ষিত, এটি ব্যবহার করা যাবে না।';
+    }
+    final duplicate = state.any((c) =>
+        c.type == type &&
+        c.id != excludeId &&
+        DatabaseHelper.normalizeCategoryName(c.name) == key);
+    if (duplicate) return 'এই নামে আরেকটি Category আগে থেকেই আছে।';
+    return null;
   }
 
-  Future<void> remove(String id) async {
-    await _db.deleteCategoryRow(id);
+  Future<CategoryOpResult> add(AppCategory cat) async {
+    final name = cat.name.trim();
+    final problem = validateName(name, cat.type);
+    if (problem != null) return CategoryOpResult.refused(problem);
+    await _db.insertCategoryRow(
+        AppCategory(id: cat.id, name: name, icon: cat.icon, type: cat.type).toJson());
     await load();
+    return const CategoryOpResult.success();
   }
 
-  Future<void> edit(String id, String newName, String newIcon) async {
-    await _db.updateCategoryRow(id, newName, newIcon);
+  /// Read-only: is deleting [cat] safe right now? (Never writes.)
+  Future<CategoryChangePreview> previewDelete(AppCategory cat) =>
+      _db.previewCategoryChange(
+          categoryId: cat.id, expectedName: cat.name, expectedType: cat.type.name);
+
+  /// Deletes [cat] only if no transaction of its type uses its name. Never
+  /// touches a transaction. The list is reloaded whatever the outcome.
+  Future<CategoryOpResult> remove(AppCategory cat, {String? expectedSnapshot}) async {
+    final r = await _db.deleteCategorySafely(
+        categoryId: cat.id,
+        expectedName: cat.name,
+        expectedType: cat.type.name,
+        expectedSnapshot: expectedSnapshot);
     await load();
+    if (r.ok) return const CategoryOpResult.success();
+    return CategoryOpResult.refused(_refusalMessage(r.reasons, isDelete: true));
   }
+
+  /// Renames and/or changes the icon of [cat].
+  ///  • Name unchanged: only the icon is updated (no transaction is involved).
+  ///  • Name changed: allowed only if no transaction of this type uses the old
+  ///    or the new name (see [DatabaseHelper.renameCategorySafely]); otherwise
+  ///    nothing is changed and the reason is returned.
+  /// The list is reloaded whatever the outcome.
+  Future<CategoryOpResult> edit(AppCategory cat, String rawName, String newIcon) async {
+    final newName = rawName.trim();
+    if (newName == cat.name) {
+      if (newIcon != cat.icon) {
+        await _db.updateCategoryRow(cat.id, cat.name, newIcon);
+      }
+      await load();
+      return const CategoryOpResult.success();
+    }
+
+    final preview = await _db.previewCategoryChange(
+        categoryId: cat.id,
+        expectedName: cat.name,
+        expectedType: cat.type.name,
+        newName: newName);
+    if (!preview.isSafe) {
+      await load();
+      return CategoryOpResult.refused(_refusalMessage(preview.reasons,
+          isDelete: false,
+          txCount: preview.oldNameTransactionIds.length,
+          linkedCount: preview.oldNameDebtLinkedCount));
+    }
+    final r = await _db.renameCategorySafely(
+        categoryId: cat.id,
+        expectedName: cat.name,
+        expectedType: cat.type.name,
+        newName: newName,
+        expectedSnapshot: preview.snapshot);
+    if (!r.ok) {
+      await load();
+      return CategoryOpResult.refused(_refusalMessage(r.reasons, isDelete: false));
+    }
+    if (newIcon != cat.icon) {
+      // The safe rename changes the name only; the icon is a separate update.
+      try {
+        await _db.updateCategoryRow(cat.id, newName, newIcon);
+      } catch (e, st) {
+        appLog('CategoryNotifier.edit(icon)', e, st);
+        await load();
+        return const CategoryOpResult.refused(
+            'নাম বদলেছে, কিন্তু আইকন বদলানো যায়নি। আবার চেষ্টা করুন।');
+      }
+    }
+    await load();
+    return const CategoryOpResult.success();
+  }
+}
+
+/// Outcome of a category add/edit/delete, as shown to the user.
+class CategoryOpResult {
+  final bool ok;
+
+  /// User-facing reason when [ok] is false.
+  final String? message;
+  const CategoryOpResult.success() : ok = true, message = null;
+  const CategoryOpResult.refused(this.message) : ok = false;
+}
+
+/// Bengali explanation for the most relevant reason a rename/delete was refused.
+/// [txCount]/[linkedCount] (from a preview) are only used to add detail.
+String _refusalMessage(
+  List<CategoryBlockReason> reasons, {
+  required bool isDelete,
+  int txCount = 0,
+  int linkedCount = 0,
+}) {
+  bool has(CategoryBlockReason r) => reasons.contains(r);
+  if (has(CategoryBlockReason.categoryNotFound)) {
+    return 'Category টি আর পাওয়া যায়নি। তালিকা নতুন করে দেখানো হচ্ছে।';
+  }
+  if (has(CategoryBlockReason.staleCategory)) {
+    return 'Category টি ইতিমধ্যে বদলে গেছে। তালিকা নতুন করে দেখানো হচ্ছে, আবার চেষ্টা করুন।';
+  }
+  if (has(CategoryBlockReason.staleSnapshot)) {
+    return 'ডেটা বদলে গেছে। কিছুই পরিবর্তন করা হয়নি, আবার চেষ্টা করুন।';
+  }
+  if (has(CategoryBlockReason.blankName)) return 'নাম ফাঁকা রাখা যাবে না।';
+  if (has(CategoryBlockReason.reservedName)) {
+    return '"$kReservedCategoryName" নামটি সংরক্ষিত, এটি ব্যবহার করা যাবে না।';
+  }
+  if (has(CategoryBlockReason.duplicateCategoryName)) {
+    return 'এই নামে আরেকটি Category আগে থেকেই আছে।';
+  }
+  if (has(CategoryBlockReason.targetNameHasTransactions)) {
+    return 'এই নামে আগে থেকেই লেনদেন আছে, তাই এই নাম ব্যবহার করা যাবে না।';
+  }
+  if (has(CategoryBlockReason.oldNameHasTransactions)) {
+    final count = txCount > 0 ? '$txCount টি ' : '';
+    final linked = linkedCount > 0 ? ' (এর মধ্যে $linkedCount টি দেনা-পাওনা থেকে তৈরি)' : '';
+    return isDelete
+        ? 'এই Category-তে ${count}লেনদেন আছে$linked, তাই মোছা যাবে না।'
+        : 'এই Category-তে ${count}লেনদেন আছে$linked। নাম বদলালে লেনদেনগুলো এই Category থেকে আলাদা হয়ে যেত, তাই নাম বদলানো যাবে না।';
+  }
+  return 'কাজটি করা যায়নি। কিছুই পরিবর্তন করা হয়নি।';
 }
 
 final categoriesProvider =
@@ -100,19 +232,32 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen>
   void _showAdd(TransactionType type) {
     final ctrl = TextEditingController();
     String sel = '💰';
+    String? err;
+    var saving = false;
     showModalBottomSheet(
       context: context, isScrollControlled: true, backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(builder: (ctx2, setS) => _sheet(
         title: type == TransactionType.income ? '↑ নতুন আয়ের Category' : '↓ নতুন খরচের Category',
-        ctrl: ctrl, selIcon: sel, type: type,
+        ctrl: ctrl, selIcon: sel, type: type, error: err,
         onIconTap: (ic) => setS(() => sel = ic),
-        onSave: () {
-          if (ctrl.text.trim().isEmpty) return;
-          ref.read(categoriesProvider.notifier).add(AppCategory(
-            id: DateTime.now().millisecondsSinceEpoch.toString(),
-            name: ctrl.text.trim(), icon: sel, type: type));
-          Navigator.pop(ctx2);
-          _snack('✅ "${ctrl.text.trim()}" যোগ হয়েছে!', AppColors.teal);
+        onSave: () async {
+          if (saving) return;
+          final name = ctrl.text.trim();
+          saving = true;
+          try {
+            final r = await ref.read(categoriesProvider.notifier).add(AppCategory(
+              id: DateTime.now().millisecondsSinceEpoch.toString(),
+              name: name, icon: sel, type: type));
+            if (!ctx2.mounted) return;
+            if (!r.ok) { setS(() => err = r.message); return; }
+            Navigator.pop(ctx2);
+            if (mounted) _snack('✅ "$name" যোগ হয়েছে!', AppColors.teal);
+          } catch (e, st) {
+            appLog('CategoryScreen.add', e, st);
+            if (ctx2.mounted) setS(() => err = 'সেভ করা যায়নি। আবার চেষ্টা করুন।');
+          } finally {
+            saving = false;
+          }
         },
         onCancel: () => Navigator.pop(ctx2),
       )));
@@ -121,44 +266,111 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen>
   void _showEdit(AppCategory cat) {
     final ctrl = TextEditingController(text: cat.name);
     String sel = cat.icon;
+    String? err;
+    var saving = false;
     showModalBottomSheet(
       context: context, isScrollControlled: true, backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(builder: (ctx2, setS) => _editSheet(
-        cat: cat, ctrl: ctrl, selIcon: sel,
+        cat: cat, ctrl: ctrl, selIcon: sel, error: err,
         onIconTap: (ic) => setS(() => sel = ic),
-        onSave: () {
-          if (ctrl.text.trim().isEmpty) return;
-          ref.read(categoriesProvider.notifier).edit(cat.id, ctrl.text.trim(), sel);
-          Navigator.pop(ctx2);
-          _snack('✅ Category update হয়েছে!', AppColors.gold);
+        onSave: () async {
+          if (saving) return;
+          final notifier = ref.read(categoriesProvider.notifier);
+          final newName = ctrl.text.trim();
+          if (newName != cat.name) {
+            // Quick feedback; the database layer re-checks everything.
+            final problem = notifier.validateName(newName, cat.type, excludeId: cat.id);
+            if (problem != null) { setS(() => err = problem); return; }
+          }
+          saving = true;
+          setS(() => err = null);
+          try {
+            final r = await notifier.edit(cat, newName, sel);
+            if (!ctx2.mounted) return;
+            if (!r.ok) { setS(() => err = r.message); return; }
+            Navigator.pop(ctx2);
+            if (mounted) _snack('✅ Category update হয়েছে!', AppColors.gold);
+          } catch (e, st) {
+            appLog('CategoryScreen.edit', e, st);
+            await notifier.load();
+            if (ctx2.mounted) setS(() => err = 'সেভ করা যায়নি। আবার চেষ্টা করুন।');
+          } finally {
+            saving = false;
+          }
         },
         onDelete: () { Navigator.pop(ctx2); _confirmDelete(cat); },
         onCancel: () => Navigator.pop(ctx2),
       )));
   }
 
-  void _confirmDelete(AppCategory cat) {
-    showDialog(context: context, builder: (_) => AlertDialog(
+  /// Checks (read-only) that nothing uses the category, asks for confirmation,
+  /// then deletes it. A category that transactions still use is never deleted.
+  Future<void> _confirmDelete(AppCategory cat) async {
+    final notifier = ref.read(categoriesProvider.notifier);
+    CategoryChangePreview preview;
+    try {
+      preview = await notifier.previewDelete(cat);
+    } catch (e, st) {
+      appLog('CategoryScreen.previewDelete', e, st);
+      if (mounted) _snack('যাচাই করা যায়নি। আবার চেষ্টা করুন।', AppColors.rose);
+      return;
+    }
+    if (!mounted) return;
+
+    if (!preview.isSafe) {
+      await notifier.load();
+      if (!mounted) return;
+      await _showInfo('মোছা যাবে না', _refusalMessage(preview.reasons,
+          isDelete: true,
+          txCount: preview.oldNameTransactionIds.length,
+          linkedCount: preview.oldNameDebtLinkedCount));
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(context: context, builder: (dCtx) => AlertDialog(
       backgroundColor: const Color(0xFF141C2E),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: Row(children: [
         Text(cat.icon, style: const TextStyle(fontSize: 22)), const SizedBox(width: 10),
         const Text('Delete করবে?', style: TextStyle(color: AppColors.textPrimary, fontFamily: 'Syne', fontWeight: FontWeight.w700)),
       ]),
-      content: Text('"${cat.name}" category মুছে যাবে।',
+      content: Text('"${cat.name}" category মুছে যাবে। এই Category-তে এখন কোনো লেনদেন নেই, তাই কোনো লেনদেন বদলাবে না।',
           style: const TextStyle(color: AppColors.textMuted, fontSize: 13, height: 1.5)),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context),
+        TextButton(onPressed: () => Navigator.pop(dCtx, false),
             child: const Text('না, রাখো', style: TextStyle(color: AppColors.textMuted))),
         ElevatedButton(
-          onPressed: () {
-            ref.read(categoriesProvider.notifier).remove(cat.id);
-            Navigator.pop(context);
-            _snack('"${cat.name}" delete হয়েছে', AppColors.rose);
-          },
+          onPressed: () => Navigator.pop(dCtx, true),
           style: ElevatedButton.styleFrom(backgroundColor: AppColors.rose, foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
           child: const Text('হ্যাঁ, Delete করো')),
+      ]));
+    if (confirmed != true || !mounted) return;
+
+    try {
+      final r = await notifier.remove(cat, expectedSnapshot: preview.snapshot);
+      if (!mounted) return;
+      if (r.ok) {
+        _snack('"${cat.name}" delete হয়েছে', AppColors.rose);
+      } else {
+        await _showInfo('মোছা যায়নি', r.message ?? 'কাজটি করা যায়নি।');
+      }
+    } catch (e, st) {
+      appLog('CategoryScreen.delete', e, st);
+      await notifier.load();
+      if (mounted) _snack('মোছা যায়নি। আবার চেষ্টা করুন।', AppColors.rose);
+    }
+  }
+
+  Future<void> _showInfo(String title, String message) {
+    return showDialog<void>(context: context, builder: (dCtx) => AlertDialog(
+      backgroundColor: const Color(0xFF141C2E),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      title: Text(title, style: const TextStyle(color: AppColors.textPrimary, fontFamily: 'Syne', fontWeight: FontWeight.w700)),
+      content: Text(message, style: const TextStyle(color: AppColors.textMuted, fontSize: 13, height: 1.5)),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dCtx),
+            child: const Text('ঠিক আছে', style: TextStyle(color: AppColors.textMuted))),
       ]));
   }
 
@@ -257,6 +469,7 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen>
     required String title, required TextEditingController ctrl, required String selIcon,
     required TransactionType type, required Function(String) onIconTap,
     required VoidCallback onSave, required VoidCallback onCancel,
+    String? error,
   }) {
     final color = type == TransactionType.income ? AppColors.teal : AppColors.rose;
     final grad  = type == TransactionType.income ? AppColors.gradTeal : AppColors.gradRose;
@@ -274,6 +487,8 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen>
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
             focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: color, width: 1.5)),
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14))),
+        if (error != null) Padding(padding: const EdgeInsets.only(top: 8),
+          child: Text(error, style: const TextStyle(color: AppColors.rose, fontSize: 12, height: 1.4))),
         const SizedBox(height: 16),
         const Text('Icon বেছে নাও:', style: TextStyle(color: AppColors.textMuted, fontSize: 12, fontWeight: FontWeight.w600)),
         const SizedBox(height: 10),
@@ -292,6 +507,7 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen>
     required AppCategory cat, required TextEditingController ctrl, required String selIcon,
     required Function(String) onIconTap,
     required VoidCallback onSave, required VoidCallback onDelete, required VoidCallback onCancel,
+    String? error,
   }) {
     return Container(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
@@ -310,6 +526,8 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen>
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
             focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: AppColors.gold, width: 1.5)),
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14))),
+        if (error != null) Padding(padding: const EdgeInsets.only(top: 8),
+          child: Text(error, style: const TextStyle(color: AppColors.rose, fontSize: 12, height: 1.4))),
         const SizedBox(height: 16),
         const Text('Icon বদলাও:', style: TextStyle(color: AppColors.textMuted, fontSize: 12, fontWeight: FontWeight.w600)),
         const SizedBox(height: 10),
@@ -362,7 +580,7 @@ class _CatList extends StatelessWidget {
             const Text('ট্যাপ = বিস্তারিত · ধরে রাখো = Edit', style: TextStyle(color: AppColors.textDim, fontSize: 11)),
           ])),
         ...cats.map((cat) {
-          final catTxs = allTxs.where((t) => t.category == cat.name).toList();
+          final catTxs = allTxs.where((t) => t.category == cat.name && t.type == cat.type).toList();
           final total  = catTxs.fold<double>(0, (s, t) => s + t.amount);
           return GestureDetector(
             // ── Tap → Category detail screen ──────────────────────
@@ -408,7 +626,7 @@ class _CatDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final liveTxs = ref.watch(transactionsProvider).maybeWhen(
-      data: (txs) => txs.where((t) => t.category == category.name).toList()
+      data: (txs) => txs.where((t) => t.category == category.name && t.type == category.type).toList()
           ..sort((a, b) => b.date.compareTo(a.date)),
       orElse: () => <Transaction>[]);
     final total   = liveTxs.fold<double>(0, (s, t) => s + t.amount);
