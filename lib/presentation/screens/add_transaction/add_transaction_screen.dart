@@ -38,15 +38,34 @@ class _AddState extends ConsumerState<AddTransactionScreen> {
     ));
   }
 
+  /// The category with [id] as it is stored right now, or null if it is gone.
+  AppCategory? _currentCategory(String id) {
+    for (final c in ref.read(categoriesProvider)) {
+      if (c.id == id) return c;
+    }
+    return null;
+  }
+
   Future<void> _save() async {
     if (_saving) return;
     final parsed = Money.parse(_amountCtrl.text);
     if (!parsed.isValid) { _toast(parsed.error!); return; }
-    // The selected category must exist AND match the current type.
-    final cat = _selectedCat;
-    if (cat == null ||
-        cat.type != _type ||
-        !ref.read(categoriesProvider).any((c) => c.id == cat.id)) {
+    // Resolve the CURRENT category by id. `_selectedCat` is only a remembered
+    // selection (this screen stays alive in the IndexedStack), so its name/icon
+    // may be stale after a category was edited or deleted. Never save from it.
+    final selected = _selectedCat;
+    if (selected == null) {
+      _toast('দয়া করে একটি category বাছাই করুন।');
+      return;
+    }
+    final cat = _currentCategory(selected.id);
+    if (cat == null) {
+      // The category no longer exists: cancel the save and drop the selection.
+      setState(() => _selectedCat = null);
+      _toast('এই category আর নেই। অন্য একটি বেছে নিন।');
+      return;
+    }
+    if (cat.type != _type) {
       _toast('দয়া করে একটি category বাছাই করুন।');
       return;
     }
