@@ -131,7 +131,7 @@ class _Drive {
         ),
         headers: {'Authorization': 'Bearer $token'},
       );
-      return res.statusCode == 200 ? res.body : null;
+      return res.statusCode == 200 ? utf8.decode(res.bodyBytes) : null;
     } catch (_) {
       return null;
     }
