@@ -141,7 +141,7 @@ Files written by earlier versions of the app (`{"version": 1|2, "transactions": 
 ### Google Drive and local copies
 
 * **Local backup** writes the file to app storage, tries to copy it to `Download/FinanceFlow/` (failure is ignored), and opens the system share sheet.
-* **Drive backup** stores one file, `financeflow_backup.json`, in the app's hidden Drive app-data folder and replaces it on each upload. The automatic daily backup only runs if Google sign-in succeeds silently and the app holds data (an empty database never overwrites the cloud copy).
+* **Drive backup** creates a new uniquely named JSON snapshot in the hidden Drive app-data folder on every upload. Drive Restore lists snapshots and the old `financeflow_backup.json` for explicit selection. The automatic daily backup still requires silent Google sign-in and non-empty local data. No existing cloud file is updated or deleted.
 
 Limitations are listed in [Known Limitations](#known-limitations).
 
@@ -236,7 +236,7 @@ Notes:
 
 **Status:** implemented and **manually verified**. On a CI-built APK, before the Phase-1 patch, the maintainer connected a Google account, uploaded a Drive backup and used the Drive backup functionality successfully. This was a manual test: **there are no automated tests for Google Sign-In or Drive**, and the Google Cloud configuration itself cannot be checked from this repository. The Phase-1 patch did **not** modify the Google Sign-In / Drive code, but the current Phase-1 changes have **not yet been regression-tested** or run through CI.
 
-What the code does: `GoogleSignIn` requests the scopes `email` and `https://www.googleapis.com/auth/drive.appdata`, then calls the Drive REST API directly (via `package:http`) to read/write one file in the hidden app-data folder. No `clientId` or `serverClientId` is passed.
+What the code does: `GoogleSignIn` requests the scopes `email` and `https://www.googleapis.com/auth/drive.appdata`, then calls the Drive REST API directly (via `package:http`) to create separate snapshots and read the selected backup in the hidden app-data folder. No `clientId` or `serverClientId` is passed.
 
 What you must set up outside the repository:
 
@@ -389,7 +389,7 @@ How to read a run:
 * Restore atomicity covers the SQLite database. The profile name/phone are applied after it commits; a failure there is ignored.
 * Merge cannot recognise duplicates that have different IDs but the same content. Because ID conflicts are refused for the whole merge, a category renamed on one side (same ID, different name) also blocks a Merge; use Replace All in that case.
 * The profile photo is not backed up, and a debt person's photo only survives a restore if the same file path exists on the new device.
-* Drive keeps a single backup file (no history), and the automatic backup only runs when already signed in.
+* Drive snapshots are retained without automatic cleanup and consume Drive storage. Older app versions cannot see the new snapshots and may still overwrite the old fixed-name backup. The automatic backup only runs when already signed in. No backup format or database schema changes are required.
 * The PIN is 4 digits, there is no biometric unlock, screenshots are not blocked, and turning the PIN off does not ask for it.
 * Android Auto Backup is not disabled; the manifest requests legacy and media storage permissions; the FileProvider path file contains a broad `root-path`.
 * Release builds use the debug signing key until the release-signing secrets are configured (see above).

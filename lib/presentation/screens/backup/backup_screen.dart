@@ -3,7 +3,6 @@
 // Google Sign-In → permanent token refresh হয় নিজে থেকে
 // Auto-backup: প্রতিদিন একবার app খুললে Drive এ upload
 
-import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,6 +15,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import '../../../app/theme.dart';
 import '../../../core/app_log.dart';
 import '../../../data/backup/backup_service.dart';
+import '../../../data/backup/drive_backup_service.dart';
 import '../../providers/debt_provider.dart';
 import '../../providers/transaction_provider.dart';
 import '../profile/profile_screen.dart' show profileProvider;
@@ -30,132 +30,45 @@ final _googleSignIn = GoogleSignIn(
   ],
 );
 
-// ── Drive REST helper ────────────────────────────────────────────
-class _Drive {
-  static const _file = 'financeflow_backup.json';
-  static const _mime = 'application/json';
-
-  static Future<String?> _token() async {
-    try {
-      final account = _googleSignIn.currentUser
-          ?? await _googleSignIn.signInSilently();
-      if (account == null) return null;
-      final auth = await account.authentication;
-      return auth.accessToken;
-    } catch (e) {
-      logDiagnostic('driveToken', e);
-      return null;
-    }
+// ── Drive transport with the selected account ────────────────────
+Future<T> _withDrive<T>(
+  GoogleSignInAccount account,
+  Future<T> Function(DriveBackupService) action,
+) async {
+  final String? token;
+  try {
+    token = (await account.authentication).accessToken;
+  } catch (e) {
+    logDiagnostic('driveToken', e);
+    rethrow;
   }
-
-  static Future<String?> _findId(String token) async {
-    try {
-      final res = await http.get(
-        Uri.parse(
-          "https://www.googleapis.com/drive/v3/files"
-          "?spaces=appDataFolder&q=name='$_file'&fields=files(id)",
-        ),
-        headers: {'Authorization': 'Bearer $token'},
-      );
-      if (res.statusCode == 200) {
-        final files = (jsonDecode(res.body)['files'] as List);
-        if (files.isNotEmpty) return files.first['id'] as String;
-      }
-      return null;
-    } catch (_) {
-      return null;
-    }
+  if (token == null || token.isEmpty) {
+    throw StateError('Drive access token unavailable');
   }
-
-  // Upload (create or update)
-  static Future<bool> upload(String content) async {
-    final token = await _token();
-    if (token == null) return false;
-    try {
-      final existing = await _findId(token);
-      if (existing != null) {
-        final res = await http.patch(
-          Uri.parse(
-            'https://www.googleapis.com/upload/drive/v3/files/$existing'
-            '?uploadType=media',
-          ),
-          headers: {
-            'Authorization': 'Bearer $token',
-            'Content-Type': _mime,
-          },
-          body: content,
-        );
-        return res.statusCode == 200;
-      } else {
-        final boundary = 'ff_boundary';
-        final meta = jsonEncode({
-          'name': _file,
-          'parents': ['appDataFolder'],
-        });
-        final body =
-            '--$boundary\r\n'
-            'Content-Type: application/json; charset=UTF-8\r\n\r\n'
-            '$meta\r\n'
-            '--$boundary\r\n'
-            'Content-Type: $_mime\r\n\r\n'
-            '$content\r\n'
-            '--$boundary--';
-        final res = await http.post(
-          Uri.parse(
-            'https://www.googleapis.com/upload/drive/v3/files'
-            '?uploadType=multipart',
-          ),
-          headers: {
-            'Authorization': 'Bearer $token',
-            'Content-Type': 'multipart/related; boundary=$boundary',
-          },
-          body: body,
-        );
-        return res.statusCode == 200;
-      }
-    } catch (_) {
-      return false;
-    }
-  }
-
-  // Download latest backup
-  static Future<String?> download() async {
-    final token = await _token();
-    if (token == null) return null;
-    try {
-      final id = await _findId(token);
-      if (id == null) return null;
-      final res = await http.get(
-        Uri.parse(
-          'https://www.googleapis.com/drive/v3/files/$id?alt=media',
-        ),
-        headers: {'Authorization': 'Bearer $token'},
-      );
-      return res.statusCode == 200 ? utf8.decode(res.bodyBytes) : null;
-    } catch (_) {
-      return null;
-    }
+  final client = http.Client();
+  try {
+    return await action(DriveBackupService(client: client, token: token));
+  } finally {
+    client.close();
   }
 }
 
 // ── Auto-backup (call from HomeShell.initState) ──────────────────
-// Uploads a FULL backup (transactions, categories, debt, settings) once a day.
-// Safety: never uploads when the app holds no data at all, so an empty or
-// freshly reset database can not overwrite the only good cloud copy.
+// Every successful upload creates a new snapshot; no existing file is changed.
 Future<void> runAutoBackupIfNeeded(WidgetRef ref) async {
   try {
     final prefs = await SharedPreferences.getInstance();
     final today = DateTime.now().toIso8601String().substring(0, 10);
     if (prefs.getString('last_auto_backup') == today) return;
 
-    // Only if already signed in silently
     final account = await _googleSignIn.signInSilently();
     if (account == null) return;
 
     final service = BackupService();
     if (!await service.hasAnyData()) return;
-    final ok = await _Drive.upload(await service.buildBackupJson());
-    if (ok) await prefs.setString('last_auto_backup', today);
+    final content = await service.buildBackupJson();
+    await _withDrive(account, (drive) => drive.upload(content));
+    await prefs.setString('last_auto_backup', today);
   } catch (e, st) {
     appLog('runAutoBackupIfNeeded', e, st);
   }
@@ -220,44 +133,96 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
 
   // ── Drive backup ──────────────────────────────────────────────
   Future<void> _driveBackup() async {
-    if (_account == null) { await _signIn(); return; }
     if (_busy) return;
+    final account = _account;
+    if (account == null) { await _signIn(); return; }
     setState(() { _busy = true; _msg = null; });
     try {
-      final ok = await _Drive.upload(await _payload());
-      if (ok) {
+      final content = await _payload();
+      await _withDrive(account, (drive) => drive.upload(content));
+      final today = DateTime.now().toIso8601String().substring(0, 10);
+      // A preference failure must not invalidate a confirmed cloud upload.
+      try {
         final prefs = await SharedPreferences.getInstance();
-        final today = DateTime.now().toIso8601String().substring(0, 10);
         await prefs.setString('last_auto_backup', today);
-        setState(() { _lastAutoBackup = today; _busy = false;
-          _msg = '✅ Google Drive backup সফল!\nফোন হারালেও ডেটা নিরাপদ।'; });
-      } else {
-        setState(() { _busy = false;
-          _msg = '❌ Upload failed। Internet আছে কিনা দেখো।'; });
+      } catch (e, st) {
+        appLog('driveBackup.lastDate', e, st);
       }
+      if (!mounted) return;
+      setState(() {
+        _lastAutoBackup = today;
+        _msg = '✅ নতুন Drive backup তৈরি হয়েছে। পুরোনো backup অপরিবর্তিত।';
+      });
     } catch (e, st) {
       appLog('driveBackup', e, st);
-      setState(() { _busy = false; _msg = '❌ Backup করা যায়নি। আবার চেষ্টা করুন।'; });
+      if (mounted) setState(() {
+        _msg = '❌ নতুন backup নিশ্চিত করা যায়নি। Drive Restore-এ তালিকা দেখে আবার চেষ্টা করুন।';
+      });
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
   // ── Drive restore ─────────────────────────────────────────────
   Future<void> _driveRestore() async {
-    if (_account == null) { await _signIn(); return; }
     if (_busy) return;
+    final account = _account;
+    if (account == null) { await _signIn(); return; }
     setState(() { _busy = true; _msg = null; });
     try {
-      final content = await _Drive.download();
-      if (content == null) {
-        setState(() { _busy = false;
-          _msg = '❌ Drive এ কোনো backup নেই। আগে backup করো।'; });
+      final files = await _withDrive(account, (drive) => drive.list());
+      if (!mounted) return;
+      if (files.isEmpty) {
+        setState(() => _msg = 'Drive-এ কোনো backup পাওয়া যায়নি।');
         return;
       }
+      final selected = await _chooseDriveBackup(files);
+      if (selected == null || !mounted) return;
+      final content = await _withDrive(account, (drive) => drive.download(selected.id));
+      if (!mounted) return;
+      // Existing parser, preview, Merge/Replace and emergency backup unchanged.
       await _applyRestore(content);
     } catch (e, st) {
       appLog('driveRestore', e, st);
-      setState(() { _busy = false; _msg = '❌ Restore করা যায়নি। আপনার ডেটা অপরিবর্তিত আছে।'; });
+      if (mounted) setState(() {
+        _msg = '❌ Drive থেকে backup পড়া যায়নি। Internet ও Google account পরীক্ষা করুন।';
+      });
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<DriveBackupFile?> _chooseDriveBackup(List<DriveBackupFile> files) {
+    return showDialog<DriveBackupFile>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('কোন backup ফিরিয়ে আনবেন?'),
+        content: SizedBox(
+          width: double.maxFinite,
+          height: 300,
+          child: ListView.builder(
+            itemCount: files.length,
+            itemBuilder: (_, i) {
+              final file = files[i];
+              final time = file.modifiedAt.toLocal().toString().split('.').first;
+              return ListTile(
+                title: Text(time),
+                subtitle: Text(file.isLegacyName
+                    ? 'পুরোনো নামের backup · ${file.name}'
+                    : file.name),
+                onTap: () => Navigator.pop(ctx, file),
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('বাতিল'),
+          ),
+        ],
+      ),
+    );
   }
 
   // ── Local backup ──────────────────────────────────────────────
@@ -523,7 +488,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                     ])),
                   if (_account != null)
                     GestureDetector(
-                      onTap: _signOut,
+                      onTap: _busy ? null : _signOut,
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                         decoration: BoxDecoration(
@@ -550,8 +515,8 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                     SizedBox(width: 8),
                     Expanded(child: Text(
                       'Auto-Backup চালু — একবার Google login করলেই '
-                      'প্রতিদিন অ্যাপ খুললে নিজে থেকে Drive এ backup হবে। '
-                      'ফোন হারালেও ডেটা নিরাপদ।',
+                      'প্রতিদিন অ্যাপ খুললে নতুন Drive backup নেওয়ার চেষ্টা হবে। '
+                      'পুরোনো backup রাখা হবে; Restore থেকে বেছে নিন।',
                       style: TextStyle(color: AppColors.purple,
                           fontSize: 11, height: 1.6))),
                   ])),
@@ -590,7 +555,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                   const SizedBox(width: 10),
                   Expanded(child: _Btn(
                     icon: '📥', label: 'Drive Restore',
-                    sub: 'Drive থেকে আনো',
+                    sub: 'Backup বেছে নিন',
                     grad: null, fg: AppColors.textPrimary,
                     border: Border.all(color: AppColors.teal.withOpacity(0.35)),
                     onTap: _busy ? null : _driveRestore)),

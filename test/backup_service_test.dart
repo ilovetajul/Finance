@@ -3,6 +3,9 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:financeflow/data/backup/backup_service.dart';
+import 'package:financeflow/data/backup/drive_backup_service.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:financeflow/data/local/database_helper.dart';
 import 'package:financeflow/domain/models/debt_model.dart';
 import 'package:financeflow/domain/models/transaction.dart';
@@ -38,6 +41,51 @@ void main() {
   }
 
   group('create backup', () {
+    test('Drive snapshots keep the v2 payload and old data readable', () async {
+      await seed();
+      final full = await svc.buildBackupJson();
+      // Use a second valid, smaller JSON snapshot without changing the DB.
+      final smaller = jsonDecode(full) as Map<String, dynamic>;
+      final rows = smaller['database']['transactions'] as List;
+      smaller['database']['transactions'] = rows.where((r) => r['id'] == 't1').toList();
+      smaller['debt']['persons'] = <Object>[];
+      smaller['debt']['transactions'] = <Object>[];
+      final partial = jsonEncode(smaller);
+      final stored = <String, String>{'legacy': full};
+      final client = MockClient((request) async {
+        if (request.method == 'GET') {
+          final id = request.url.pathSegments.last;
+          return http.Response.bytes(utf8.encode(stored[id]!), 200);
+        }
+        expect(request.method, 'POST');
+        final boundary = request.headers['content-type']!.split('boundary=').last;
+        final parts = utf8.decode(request.bodyBytes).split('--$boundary');
+        final meta = jsonDecode(parts[1].split('\r\n\r\n')[1].trim()) as Map;
+        final id = 'snapshot-${stored.length}';
+        stored[id] = parts[2].split('\r\n\r\n')[1].trim();
+        return http.Response.bytes(utf8.encode(jsonEncode({
+          'id': id, 'name': meta['name'],
+        })), 200);
+      });
+      addTearDown(client.close);
+      final drive = DriveBackupService(client: client, token: 'test-token');
+      await drive.upload(full);
+      await drive.upload(partial);
+      expect(stored['legacy'], full);
+      expect(stored['snapshot-1'], full);
+      expect(stored['snapshot-2'], partial);
+      final restored = svc.parse(await drive.download('snapshot-1'));
+      expect(restored.version, 2);
+      expect(restored.transactions.length, 3);
+      expect(restored.debtTransactions.length, 2);
+      expect(svc.parse(await drive.download('snapshot-2')).transactions.length, 1);
+      expect((await h.getAllTransactions()).length, 3);
+      await h.insertTransaction(tx('extra', amount: 7));
+      await svc.restore(restored, RestoreMode.replace);
+      expect((await h.getAllTransactions()).map((t) => t.id).toSet(),
+          {'t1', 't2', 'm1'});
+      expect((await h.getAllDebtTransactions()).length, 2);
+    });
     test('contains transactions, categories, debt persons, debt transactions, settings',
         () async {
       await seed();
