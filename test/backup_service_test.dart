@@ -304,20 +304,91 @@ void main() {
       expect((await h.getAllTransactions()).length, 3);
     });
 
-    test('legacy restore replaces transactions but leaves debt data alone', () async {
+    String legacyJson(int version, {String? sourceId}) => jsonEncode({
+      'version': version,
+      'transactions': [
+        {'id': 'x', 'type': 'income', 'category': 'বেতন', 'amount': 10.0,
+          'note': 'n', 'date': '2026-09-01T10:00:00.000', 'icon': '💼',
+          if (sourceId != null) 'sourceId': sourceId},
+      ],
+      if (version == 2) 'categories': [
+        {'id': 'i1', 'name': 'বেতন', 'icon': '💼', 'type': 'income'},
+      ],
+    });
+
+    Future<String> databaseSnapshot() async {
+      final db = await h.database;
+      return jsonEncode({
+        for (final table in ['transactions', 'categories', 'debt_persons', 'debt_transactions'])
+          table: await db.query(table, orderBy: 'id'),
+      });
+    }
+
+    for (final version in [1, 2]) {
+      test('legacy v$version replace refuses to delete debt-linked ledger', () async {
+        await seed();
+        final before = await databaseSnapshot();
+        final legacy = svc.parse(legacyJson(version));
+        await expectLater(svc.restore(legacy, RestoreMode.replace),
+            throwsA(isA<BackupException>().having(
+                (e) => e.userMessage, 'msg', Msg.legacyLinkedReplace)));
+        expect(await databaseSnapshot(), before);
+        final mirror = (await h.getAllTransactions()).firstWhere((t) => t.id == 'm1');
+        expect(mirror.sourceId, 'd1');
+        expect(mirror.amount, 5000);
+        expect((await h.getAllDebtTransactions()).length, 2);
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getString('user_name'), 'Tajul');
+      });
+
+      test('legacy v$version merge keeps linked ledger and adds new rows', () async {
+        await seed();
+        final legacy = svc.parse(legacyJson(version));
+        final result = await svc.restore(legacy, RestoreMode.merge);
+        expect(result.transactions, 1);
+        final rows = await h.getAllTransactions();
+        expect(rows.map((t) => t.id).toSet(), {'t1', 't2', 'm1', 'x'});
+        expect(rows.firstWhere((t) => t.id == 'm1').sourceId, 'd1');
+        expect(rows.firstWhere((t) => t.id == 'm1').amount, 5000);
+        expect((await h.getAllDebtTransactions()).length, 2);
+        final before = await databaseSnapshot();
+        expect((await svc.restore(legacy, RestoreMode.merge)).transactions, 0);
+        expect(await databaseSnapshot(), before);
+      });
+
+      test('legacy v$version replace remains allowed without linked ledger', () async {
+        await h.insertCategoryRow({'id': 'c1', 'name': 'খাবার', 'icon': '🍜', 'type': 'expense'});
+        await h.insertTransaction(tx('ordinary', amount: 100));
+        await h.insertPerson(person('p1'));
+        await h.insertDebtTransaction(dtx('d2', 'p1', DebtType.received, 1000));
+        final db = await h.database;
+        final people = await db.query('debt_persons');
+        final debts = await db.query('debt_transactions');
+        await svc.restore(svc.parse(legacyJson(version)), RestoreMode.replace);
+        expect((await h.getAllTransactions()).map((t) => t.id), ['x']);
+        expect(await db.query('debt_persons'), people);
+        expect(await db.query('debt_transactions'), debts);
+        expect((await h.getCategoryRows()).single['id'], version == 1 ? 'c1' : 'i1');
+      });
+
+      test('legacy v$version parser refuses incoming sourceId without debt', () {
+        expect(() => svc.parse(legacyJson(version, sourceId: 'd1')),
+            throwsA(isA<BackupException>().having(
+                (e) => e.userMessage, 'msg', Msg.legacySourceId)));
+      });
+    }
+
+    test('restore refuses incoming legacy sourceId even when parser bypassed', () async {
       await seed();
-      final legacy = svc.parse(jsonEncode({
-        'version': 1,
-        'transactions': [
-          {'id': 'x', 'type': 'income', 'category': 'বেতন', 'amount': 10.0,
-           'note': 'n', 'date': '2026-09-01T10:00:00.000', 'icon': '💼'}
-        ],
-      }));
-      await svc.restore(legacy, RestoreMode.replace);
-      expect((await h.getAllTransactions()).map((t) => t.id), ['x']);
-      expect((await h.getAllPersons()).length, 1);
-      expect((await h.getAllDebtTransactions()).length, 2);
-      expect((await h.getCategoryRows()).length, 1); // legacy v1 had no categories
+      final before = await databaseSnapshot();
+      final b = svc.parse(legacyJson(1));
+      b.transactions.single['sourceId'] = 'd1';
+      for (final mode in RestoreMode.values) {
+        await expectLater(svc.restore(b, mode),
+            throwsA(isA<BackupException>().having(
+                (e) => e.userMessage, 'msg', Msg.legacySourceId)));
+        expect(await databaseSnapshot(), before);
+      }
     });
 
     test('merge never duplicates and never deletes', () async {

@@ -320,7 +320,8 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       ..writeln(b.includesCategories ? '${b.categories.length}টি category' : 'Category: এই ফাইলে নেই')
       ..writeln(b.includesDebt
           ? '${b.persons.length} জন ব্যক্তি, ${b.debtTransactions.length}টি দেনা-পাওনা লেনদেন'
-          : 'দেনা-পাওনা: এই (পুরনো) ফাইলে নেই — বর্তমান দেনা-পাওনা অপরিবর্তিত থাকবে');
+          : 'দেনা-পাওনা: এই (পুরনো) ফাইলে নেই। বর্তমান দেনা-পাওনার সঙ্গে '
+              'সংযুক্ত লেনদেন থাকলে Replace All বন্ধ থাকবে। Merge ব্যবহার করুন।');
 
     final pick = await showDialog<RestoreMode>(
       context: context,
