@@ -19,7 +19,7 @@ jobs:
     # Needed only by the "Publish release APKs" step below (create/replace the
     # rolling `ci-latest` pre-release). Limited to this repository's token.
     permissions:
-      contents: write
+      contents: read
     defaults:
       run:
         shell: bash          # bash -eo pipefail, so `| tee` cannot hide a failure
@@ -775,7 +775,7 @@ jobs:
       # it cannot fail the job and is not part of the gate.
       - name: Publish release APKs as pre-release (ci-latest)
         id: publish_release
-        if: always() && hashFiles('apk-out/release/*.apk') != ''
+        if: ${{ false }} # verification-only branch: never publish ci-latest
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
