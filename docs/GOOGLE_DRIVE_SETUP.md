@@ -15,8 +15,9 @@ GoogleSignIn(scopes: ['email', 'https://www.googleapis.com/auth/drive.appdata'])
   against an **Android-type OAuth client** in your Google Cloud project.
 * It reads `account.authentication.accessToken` and calls the Drive REST API
   (`drive/v3/files`, `spaces=appDataFolder`) directly with `package:http`.
-  The backup is a single file, `financeflow_backup.json`, in the app's hidden
-  `appDataFolder` (invisible in the user's normal Drive).
+  Each upload creates a new `financeflow_backup_<timestamp>_<uuid>.json` file
+  in the hidden `appDataFolder`. The old `financeflow_backup.json` is still
+  listed for restore. No file is automatically overwritten or deleted.
 * `google-services.json` is **not used**: no `com.google.gms.google-services`
   plugin is applied, no Firebase package is a dependency, and the file's
   `oauth_client` list is empty (it holds no sign-in client and no SHA-1).
