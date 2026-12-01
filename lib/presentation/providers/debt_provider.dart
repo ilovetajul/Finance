@@ -147,7 +147,7 @@ final totalReceivableProvider = Provider<double>((ref) => ref
     .watch(personNetsProvider)
     .values
     .where((v) => v > 0)
-    .letMoneySum());
+    .moneySum());
 
 /// Total payable (দেনা): sum of negative per-person balances, as a positive number.
 final totalPayableProvider = Provider<double>((ref) => ref
