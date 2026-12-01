@@ -268,7 +268,7 @@ More detail: [`docs/GOOGLE_DRIVE_SETUP.md`](docs/GOOGLE_DRIVE_SETUP.md).
 ├── android/                         # Android project (Gradle files, manifest, resources)
 │   ├── app/build.gradle             # incl. release signing (env / key.properties)
 │   ├── key.properties.example       # placeholders only
-│   ├── app/google-services.json     # present, not used by the build
+│   ├── app/src/main/kotlin/.../MainActivity.kt by the build
 │   ├── app/src/main/AndroidManifest.xml
 │   ├── app/src/main/kotlin/com/example/financeflow/MainActivity.kt
 │   ├── app/src/main/res/xml/        # backup_rules, data_extraction_rules, file_paths
