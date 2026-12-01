@@ -65,8 +65,7 @@ def releaseSigningMode = hasReleaseSigning ? "RELEASE keystore" : "DEBUG key (no
 println("FinanceFlow release signing: " + releaseSigningMode)
 
 android {
-    // Application ID == namespace == MainActivity package == package_name in
-    // google-services.json. Google Drive sign-in additionally requires an
+    // Application ID == namespace == MainActivity package. Google Drive sign-in additionally requires an
     // Android OAuth client in Google Cloud for THIS package + the SHA-1 of the
     // key that signs the APK (see docs/GOOGLE_DRIVE_SETUP.md).
     namespace "com.ilovetajul.financeflow"
