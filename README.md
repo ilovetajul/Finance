@@ -154,7 +154,7 @@ Limitations are listed in [Known Limitations](#known-limitations).
 ### How the PIN lock works
 
 * **PIN:** exactly 4 digits.
-* **Storage:** the PIN is never stored. A random 16-byte salt and a **PBKDF2-HMAC-SHA256** hash (120,000 iterations for newly set PINs, 32 bytes) are saved
+* **Storage:** the PIN is never stored. A random 16-byte salt and a **PBKDF2-HMAC-SHA256** hash (120,000 iterations for newly set PINs, 32 bytes) are saved as a JSON record under `pin_hash_v1` in `flutter_secure_storage` (Android Keystore-backed). Existing hashes retain the iteration count encoded in their record; changing the PIN writes the stronger new work factor.
 * **Verification:** constant-time comparison.
 * **Migration from the old version:** older versions stored the PIN in plain text in SharedPreferences (`app_pin`). At startup it is hashed, written to secure storage, read back and verified, and only then is the plain-text copy removed. If secure storage is unavailable, the old PIN keeps working and migration is retried later, so an update cannot lock you out.
 * **Wrong-PIN throttling:** after 5 wrong attempts there is a 30-second wait, doubling with each further wrong attempt up to 5 minutes. The counters are saved in SharedPreferences, so restarting the app does not reset them.
@@ -162,7 +162,7 @@ Limitations are listed in [Known Limitations](#known-limitations).
 * **Android system backup:** disabled at the manifest level so the local financial database is not silently copied by Android Auto Backup. Use FinanceFlow's own backup feature instead.
 * **File sharing:** the custom FileProvider exposes only app-private files/cache, not filesystem root or shared storage.
 * **Missing or unreadable credential:** if the lock is on but no PIN data exists anywhere (for example after data was restored to a new phone), the lock is switched off with a notice so you are not locked out forever. If secure storage is only temporarily unreadable, you get a retry message and no bypass.
-* **Unreadable lock settings (fail closed):** if the lock settings themselves (PIN on/off, timeout) cannot be read, the app is **not** treated as "PIN disabled". It stays locked and shows "নিরাপত্তা সেটিং পড়া যাচ্ছে না" with a retry button (it also retries automatically when the app returns to the foreground). It opens only after the settings are read successfully; if a PIN is then enabled, the normal PIN screen follows. (Implemented in the Phase-1 patch; not yet executed by Flutter tests or CI.)
+* **Unreadable lock settings (fail closed):** if the lock settings themselves (PIN on/off, timeout) cannot be read, the app is **not** treated as "PIN disabled". It stays locked and shows "নিরাপত্তা সেটিং পড়া যাচ্ছে না" with a retry button (it also retries automatically when the app returns to the foreground). It opens only after the settings are read successfully; if a PIN is then enabled, the normal PIN screen follows. (Covered by Flutter tests and CI Run #32.)
 
 ### Locking behaviour
 
