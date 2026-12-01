@@ -7,6 +7,8 @@ import 'package:share_plus/share_plus.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import '../../../app/theme.dart';
+import '../../../core/money.dart';
+import '../../../core/date_ranges.dart';
 import '../../../core/app_log.dart';
 import '../../providers/transaction_provider.dart';
 import '../../../domain/models/transaction.dart';
@@ -37,7 +39,7 @@ class _PdfExportScreenState extends ConsumerState<PdfExportScreen> {
 
   List<Transaction> _getFiltered(List<Transaction> all) {
     return all
-        .where((tx) => !tx.date.isBefore(_fromDate) && !tx.date.isAfter(_toDate.add(const Duration(days: 1))))
+        .where((tx) => DateRanges.contains(tx.date, from: _fromDate, to: _toDate))
         .toList()
       ..sort((a, b) => a.date.compareTo(b.date));
   }
@@ -47,8 +49,8 @@ class _PdfExportScreenState extends ConsumerState<PdfExportScreen> {
     setState(() { _generating = true; _savedPath = null; });
     try {
       final filtered = _getFiltered(transactions);
-      final totalIncome = filtered.where((t) => t.type == TransactionType.income).fold(0.0, (s, t) => s + t.amount);
-      final totalExpense = filtered.where((t) => t.type == TransactionType.expense).fold(0.0, (s, t) => s + t.amount);
+      final totalIncome = Money.sum(filtered.where((t) => t.type == TransactionType.income).map((t) => t.amount));
+      final totalExpense = Money.sum(filtered.where((t) => t.type == TransactionType.expense).map((t) => t.amount));
       final balance = totalIncome - totalExpense;
 
       // Load Bengali font from assets
