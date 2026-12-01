@@ -30,6 +30,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 import '../../core/app_info.dart';
 import '../../core/app_log.dart';
+import '../../core/money.dart';
 import '../local/database_helper.dart';
 
 enum RestoreMode { replace, merge }
@@ -609,11 +610,13 @@ class BackupService {
     if (src != null && (src is! String || src.isEmpty)) {
       throw const FormatException('bad sourceId');
     }
+    final amount = _amount(m);
     return {
       'id': _s(m, 'id'),
       'type': type,
       'category': _s(m, 'category'),
-      'amount': _amount(m),
+      'amount': amount,
+      'amountPaise': Money.toMinorUnits(amount),
       'note': _s(m, 'note', required: false),
       'date': _date(m),
       'icon': _s(m, 'icon', required: false),
@@ -647,10 +650,12 @@ class BackupService {
   static Map<String, Object?> _cleanDebtTxStrict(Map<String, dynamic> m) {
     final type = _s(m, 'type');
     if (type != 'gave' && type != 'received') throw const FormatException('bad type');
+    final amount = _amount(m);
     return {
       'id': _s(m, 'id'),
       'personId': _s(m, 'personId'),
-      'amount': _amount(m),
+      'amount': amount,
+      'amountPaise': Money.toMinorUnits(amount),
       'type': type,
       'date': _date(m),
       'note': _s(m, 'note', required: false),
