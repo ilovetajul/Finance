@@ -154,7 +154,7 @@ final totalPayableProvider = Provider<double>((ref) => ref
     .watch(personNetsProvider)
     .values
     .where((v) => v < 0)
-    .letMoneySum());
+    .moneySum());
 
 // ── Net debt across all persons (kept name; positive = net owed to me) ──
 final totalOwedToMeProvider = Provider<double>((ref) {
