@@ -9,7 +9,7 @@
 
 import 'dart:async';
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/theme.dart';
@@ -314,9 +314,9 @@ class _PinEntryScreenState extends ConsumerState<PinEntryScreen> {
       child: Container(
         width: 72, height: 72,
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.06),
+          color: Colors.white.withValues(alpha: 0.06),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: Colors.white.withOpacity(0.08)),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
         ),
         alignment: Alignment.center,
         child: Text(label, style: const TextStyle(
@@ -350,7 +350,7 @@ class _PinEntryScreenState extends ConsumerState<PinEntryScreen> {
                     width: 88, height: 88,
                     decoration: BoxDecoration(
                       gradient: AppColors.gradGold, shape: BoxShape.circle,
-                      boxShadow: [BoxShadow(color: AppColors.gold.withOpacity(0.3), blurRadius: 20)],
+                      boxShadow: [BoxShadow(color: AppColors.gold.withValues(alpha: 0.3), blurRadius: 20)],
                     ),
                     child: const Icon(Icons.person_rounded, color: Colors.white, size: 44),
                   ),
@@ -374,7 +374,7 @@ class _PinEntryScreenState extends ConsumerState<PinEntryScreen> {
                 width: 16, height: 16,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: i < _pin.length ? AppColors.gold : Colors.white.withOpacity(0.15),
+                  color: i < _pin.length ? AppColors.gold : Colors.white.withValues(alpha: 0.15),
                 ),
               )),
             ),
@@ -399,7 +399,7 @@ class _PinEntryScreenState extends ConsumerState<PinEntryScreen> {
                       onTap: _back,
                       child: Container(
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.06),
+                          color: Colors.white.withValues(alpha: 0.06),
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: const Icon(Icons.backspace_outlined, color: AppColors.textMuted, size: 22),
