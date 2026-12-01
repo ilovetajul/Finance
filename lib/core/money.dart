@@ -68,6 +68,22 @@ class Money {
     return AmountResult.ok(rounded);
   }
 
+  /// Converts a Taka amount to integer poisha for exact arithmetic/storage.
+  static int toMinorUnits(double amount) {
+    if (!amount.isFinite) {
+      throw ArgumentError.value(amount, 'amount', 'Must be finite');
+    }
+    return (amount * 100).round();
+  }
+
+  /// Converts integer poisha to a Taka amount for the existing UI/domain API.
+  static double fromMinorUnits(int value) => value / 100.0;
+
+  /// Adds amounts in integer poisha, avoiding floating-point accumulation drift.
+  static double sum(Iterable<double> amounts) => fromMinorUnits(
+        amounts.fold<int>(0, (total, value) => total + toMinorUnits(value)),
+      );
+
   /// Text to put back into an amount field: "500" or "100.5" / "100.55".
   static String toInputText(double v) {
     if (v == v.roundToDouble()) return v.toStringAsFixed(0);
