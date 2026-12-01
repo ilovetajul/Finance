@@ -1,5 +1,7 @@
 // lib/domain/models/debt_model.dart
 
+import '../../core/money.dart';
+
 enum DebtType { gave, received }
 
 class DebtPerson {
@@ -44,10 +46,13 @@ class DebtTransaction {
     required this.note,
   });
 
+  int get amountPaise => Money.toMinorUnits(amount);
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'personId': personId,
     'amount': amount,
+    'amountPaise': amountPaise,
     'type': type.name,
     'date': date.toIso8601String(),
     'note': note,
@@ -56,7 +61,9 @@ class DebtTransaction {
   factory DebtTransaction.fromJson(Map<String, dynamic> j) => DebtTransaction(
     id: j['id'] as String,
     personId: j['personId'] as String,
-    amount: (j['amount'] as num).toDouble(),
+    amount: j['amountPaise'] is num
+        ? Money.fromMinorUnits((j['amountPaise'] as num).toInt())
+        : (j['amount'] as num).toDouble(),
     type: DebtType.values.byName(j['type'] as String),
     date: DateTime.parse(j['date'] as String),
     note: (j['note'] as String?) ?? '',
