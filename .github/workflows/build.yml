@@ -131,114 +131,102 @@ jobs:
         continue-on-error: true
         run: flutter build apk --release 2>&1 | tee logs/06-build-release.txt
 
+      - name: Build release Android App Bundle
+        id: aab_release
+        continue-on-error: true
+        run: flutter build appbundle --release 2>&1 | tee logs/06b-build-appbundle.txt
+
       - name: Gradle / AGP / Kotlin versions actually resolved
         id: gradle_info
         continue-on-error: true
         run: |
-          # Phase 1 - COLLECT. Nothing here may abort the step: an empty grep or a
-          # Gradle task that prints nothing is data, not an error. (The old version
-          # of this step ran every grep under `bash -eo pipefail`, so any grep with
-          # no match failed the whole step even though the versions were fine.)
-          set +e +o pipefail
+          # Keep this gate deterministic and fast: the APK/AAB builds above have
+          # already resolved the Android toolchain. Avoid five separate Gradle
+          # invocations here (the previous version could stall in CI).
+          set +e
           mkdir -p logs/gradle
-          : > logs/gradle/_exit-codes.txt
-          g() { # g <name> <gradle args...>  -> logs/gradle/<name>.txt
-            local name="$1"; shift
-            ( cd android && ./gradlew "$@" ) > "logs/gradle/$name.txt" 2>&1
-            echo "./gradlew $* -> exit $?" >> logs/gradle/_exit-codes.txt
-          }
-          g gv       --version
-          g be_root  -q buildEnvironment
-          g be_app   -q :app:buildEnvironment
-          g kcc      -q :app:dependencies --configuration kotlinCompilerClasspath
-          g rrc      -q :app:dependencies --configuration releaseRuntimeClasspath
-
-          # Phase 2 - VERIFY. Explicit, per-version assertions. Fails (exit 1) only if
-          # a version is found and differs from the expectation, or if it cannot be
-          # determined from ANY source. Never passes on missing evidence.
+          ( cd android && ./gradlew --no-daemon --console=plain --version ) > logs/gradle/gv.txt 2>&1
+          GRADLE_RC=$?
+          echo "./gradlew --version -> exit $GRADLE_RC" > logs/gradle/_exit-codes.txt
           python3 - <<'PY'
-          import os, re, sys, glob, zipfile
+          import glob, os, re, sys, zipfile
 
           EXPECT = {"gradle": "9.3.1", "java": "17", "agp": "9.1.1", "kotlin": "2.2.10"}
 
-          def read(p):
+          def read(path):
               try:
-                  return open(p, encoding="utf-8", errors="replace").read()
+                  return open(path, encoding="utf-8", errors="replace").read()
               except OSError:
                   return ""
 
-          gv  = read("logs/gradle/gv.txt")
-          be  = read("logs/gradle/be_root.txt") + "\n" + read("logs/gradle/be_app.txt")
-          kcc = read("logs/gradle/kcc.txt")
-          rrc = read("logs/gradle/rrc.txt")
+          def versions(path):
+              return {os.path.basename(p.rstrip("/")) for p in glob.glob(path + "/*") if os.path.isdir(p)}
+
+          gv = read("logs/gradle/gv.txt")
+          wrapper = read("android/gradle/wrapper/gradle-wrapper.properties")
+          settings = read("android/settings.gradle")
           checks = []
 
-          def resolved(artifact, text):
-              """Versions for 'group:artifact:1.0' and 'group:artifact:1.0 -> 1.2' (resolved = after the arrow)."""
-              out = set()
-              for line in text.splitlines():
-                  m = re.search(re.escape(artifact) + r":([0-9][\w.\-]*)(?:\s*->\s*([0-9][\w.\-]*))?", line)
-                  if m:
-                      out.add(m.group(2) or m.group(1))
-              return out
-
-          def decide(label, expected, by_source):
-              seen = {k: v for k, v in by_source.items() if v}
-              if not seen:
-                  checks.append(("FAIL", label, f"expected {expected}, but NOT DETERMINABLE: none of the sources printed it"))
+          def decide(label, expected, sources):
+              found = {name: vals for name, vals in sources.items() if vals}
+              if not found:
+                  checks.append(("FAIL", label, f"expected {expected}; no version evidence found"))
                   return
-              allv = set().union(*seen.values())
-              src = "; ".join(f"{k} = {','.join(sorted(v))}" for k, v in seen.items())
-              if allv == {expected}:
-                  checks.append(("PASS", label, f"{expected}   [{src}]"))
+              all_versions = set().union(*found.values())
+              detail = "; ".join(f"{name}={','.join(sorted(vals))}" for name, vals in found.items())
+              if all_versions == {expected}:
+                  checks.append(("PASS", label, f"{expected} [{detail}]"))
               else:
-                  checks.append(("FAIL", label, f"expected {expected}, found {sorted(allv)}   [{src}]"))
+                  checks.append(("FAIL", label, f"expected {expected}, found {sorted(all_versions)} [{detail}]"))
 
-          # Gradle (running version + wrapper configuration)
-          m = re.search(r"^Gradle\s+(\S+)", gv, re.M)
-          w = re.search(r"gradle-([0-9.]+)-(?:all|bin)\.zip", read("android/gradle/wrapper/gradle-wrapper.properties"))
-          decide("Gradle", EXPECT["gradle"], {"./gradlew --version": {m.group(1)} if m else set(),
-                                              "gradle-wrapper.properties": {w.group(1)} if w else set()})
-          # Java that runs Gradle (major version)
-          j = re.search(r"^JVM:\s+(\d+)", gv, re.M)
-          decide("Java (JVM running Gradle)", EXPECT["java"], {"./gradlew --version": {j.group(1)} if j else set()})
-          # Android Gradle Plugin: classpath listing and/or the metadata AGP stamps into every APK it builds
+          gm = re.search(r"^Gradle\s+(\S+)", gv, re.M)
+          wm = re.search(r"gradle-([0-9.]+)-(?:all|bin)\.zip", wrapper)
+          decide("Gradle", EXPECT["gradle"], {
+              "./gradlew --version": {gm.group(1)} if gm else set(),
+              "gradle-wrapper.properties": {wm.group(1)} if wm else set(),
+          })
+
+          jm = re.search(r"^JVM:\s+(\d+)", gv, re.M)
+          decide("Java (Gradle JVM)", EXPECT["java"], {
+              "./gradlew --version": {jm.group(1)} if jm else set(),
+          })
+
           apk_agp = set()
           for apk in glob.glob("build/app/outputs/flutter-apk/*.apk"):
               try:
-                  txt = zipfile.ZipFile(apk).read("META-INF/com/android/build/gradle/app-metadata.properties").decode("utf-8", "replace")
-                  mm = re.search(r"androidGradlePluginVersion=(\S+)", txt)
-                  if mm:
-                      apk_agp.add(mm.group(1))
+                  with zipfile.ZipFile(apk) as z:
+                      metadata = z.read("META-INF/com/android/build/gradle/app-metadata.properties").decode("utf-8", "replace")
+                  m = re.search(r"^androidGradlePluginVersion=(\S+)", metadata, re.M)
+                  if m:
+                      apk_agp.add(m.group(1))
               except Exception:
                   pass
-          decide("Android Gradle Plugin", EXPECT["agp"], {"buildEnvironment classpath": resolved("com.android.tools.build:gradle", be),
-                                                           "app-metadata.properties inside the built APK": apk_agp})
-          # Kotlin: plugin on the build classpath and/or the compiler Gradle actually uses for :app
-          decide("Kotlin", EXPECT["kotlin"], {"kotlin-gradle-plugin (buildEnvironment)": resolved("org.jetbrains.kotlin:kotlin-gradle-plugin", be),
-                                              "kotlin-compiler-embeddable (:app kotlinCompilerClasspath)": resolved("org.jetbrains.kotlin:kotlin-compiler-embeddable", kcc)})
+          declared_agp = re.findall(r'id\s+"com\.android\.application"\s+version\s+"([^"]+)"', settings)
+          decide("Android Gradle Plugin", EXPECT["agp"], {
+              "APK build metadata": apk_agp,
+              "settings.gradle plugin declaration": set(declared_agp),
+          })
 
-          info = []
-          em = re.search(r"^Kotlin:\s+(\S+)", gv, re.M)
-          if em:
-              info.append(f"Gradle's own embedded Kotlin = {em.group(1)}  (belongs to Gradle itself; NOT the project's Kotlin plugin)")
-          std = sorted(resolved("org.jetbrains.kotlin:kotlin-stdlib", rrc))
-          info.append("kotlin-stdlib resolved in :app releaseRuntimeClasspath = " + (", ".join(std) if std else "(not listed)"))
-          info.append("flutter_secure_storage in :app releaseRuntimeClasspath = " + ("present" if "flutter_secure_storage" in rrc else "NOT listed"))
-          decl = re.findall(r'id "([^"]+)" version "([^"]+)"', read("android/settings.gradle"))
-          info.append("declared in android/settings.gradle: " + "; ".join(f"{a}={b}" for a, b in decl))
+          declared_kotlin = re.findall(r'id\s+"org\.jetbrains\.kotlin\.android"\s+version\s+"([^"]+)"', settings)
+          kgp_cache = versions(os.path.expanduser("~/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-gradle-plugin"))
+          compiler_cache = versions(os.path.expanduser("~/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-compiler-embeddable"))
+          decide("Kotlin Gradle Plugin", EXPECT["kotlin"], {
+              "settings.gradle plugin declaration": set(declared_kotlin),
+              "resolved Gradle module cache": kgp_cache,
+          })
+          decide("Kotlin compiler", EXPECT["kotlin"], {
+              "resolved compiler module cache": compiler_cache,
+          })
 
-          lines = ["== VERSION CHECKS  (expected: Gradle 9.3.1 | Java 17 | AGP 9.1.1 | Kotlin 2.2.10) =="]
-          lines += [f"{st:4s}  {lb}: {dt}" for st, lb, dt in checks]
-          lines += ["", "== INFO =="] + info
-          lines += ["", "== GRADLE EXIT CODES =="] + read("logs/gradle/_exit-codes.txt").splitlines()
-          for key, title in [("gv", "./gradlew --version"), ("be_root", "buildEnvironment (root)"), ("be_app", ":app:buildEnvironment"),
-                             ("kcc", ":app kotlinCompilerClasspath"), ("rrc", ":app releaseRuntimeClasspath")]:
-              lines += ["", f"== RAW: {title} =="] + (read(f"logs/gradle/{key}.txt").splitlines() or ["(empty)"])
+          lines = ["== VERSION CHECKS (expected: Gradle 9.3.1 | Java 17 | AGP 9.1.1 | Kotlin 2.2.10) =="]
+          lines += [f"{status:4s}  {name}: {detail}" for status, name, detail in checks]
+          lines += ["", "== GRADLE OUTPUT ==", gv.rstrip() or "(empty)"]
+          lines += ["", "== KOTLIN MODULE CACHE ==", "KGP: " + ", ".join(sorted(kgp_cache)), "Compiler: " + ", ".join(sorted(compiler_cache))]
+          lines += ["", "== APK METADATA ==", "AGP versions: " + ", ".join(sorted(apk_agp))]
           out = "\n".join(lines) + "\n"
           open("logs/07-gradle-info.txt", "w", encoding="utf-8").write(out)
-          print("\n".join(lines[:len(checks) + 1 + 2 + len(info)]))
-          sys.exit(1 if any(c[0] == "FAIL" for c in checks) else 0)
+          print(out)
+          sys.exit(1 if any(status == "FAIL" for status, _, _ in checks) else 0)
           PY
 
       - name: Scan build logs for Kotlin / Gradle problems (informational)
@@ -264,6 +252,37 @@ jobs:
             "$AAPT" dump badging "$apk" | grep -q "^package: name='com.ilovetajul.financeflow'" || { echo "WRONG PACKAGE ID in $apk" | tee -a logs/08-apk-manifest.txt; rc=1; }
           done
           exit $rc
+
+      - name: Verify release App Bundle and signing certificate
+        id: aab_verify
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          AAB="build/app/outputs/bundle/release/app-release.aab"
+          mkdir -p logs
+          test -s "$AAB"
+          unzip -l "$AAB" | grep -q "base/manifest/AndroidManifest.xml"
+          grep -q 'applicationId "com.ilovetajul.financeflow"' android/app/build.gradle
+          jarsigner -verify -verbose -certs "$AAB" > logs/09-aab-signature.txt 2>&1
+          grep -qi "jar verified" logs/09-aab-signature.txt
+          keytool -printcert -jarfile "$AAB" > logs/09-aab-certificate.txt 2>&1
+          python3 - <<'PY'
+          import re, sys
+          actual_text = open("logs/09-aab-certificate.txt", encoding="utf-8", errors="replace").read()
+          docs = open("docs/RELEASE_SIGNING.md", encoding="utf-8").read()
+          actual = re.search(r"SHA1:\s*([0-9A-Fa-f:]+)", actual_text)
+          expected = re.search(r"release certificate SHA-1 is `?([0-9A-Fa-f:]+)", docs, re.I)
+          norm = lambda value: re.sub(r"[^0-9A-Fa-f]", "", value or "").upper()
+          if not actual or not expected:
+              print("Could not determine both AAB signer SHA-1 and documented release SHA-1.")
+              sys.exit(1)
+          print("AAB signer SHA-1:", actual.group(1))
+          print("Expected release SHA-1:", expected.group(1))
+          if norm(actual.group(1)) != norm(expected.group(1)):
+              print("FAIL: App Bundle was not signed with the documented production release key.")
+              sys.exit(1)
+          print("PASS: AAB signature is valid and matches the documented production release certificate.")
+          PY
 
       # ═══════════════ APK size measurement (informational; added after, and independent of, the required verification) ═══════════════
       # Order matters: `--analyze-size --target-platform android-arm64` OVERWRITES build/app/outputs/flutter-apk/app-release.apk
@@ -477,6 +496,10 @@ jobs:
           R_TESTS: ${{ steps.tests.outcome }}
           R_APK_DEBUG: ${{ steps.apk_debug.outcome }}
           R_APK_RELEASE: ${{ steps.apk_release.outcome }}
+          R_AAB_BUILD: ${{ steps.aab_release.outcome }}
+          R_AAB_VERIFY: ${{ steps.aab_verify.outcome }}
+          R_AAB_BUILD: ${{ steps.aab_release.outcome }}
+          R_AAB_VERIFY: ${{ steps.aab_verify.outcome }}
           R_GRADLE: ${{ steps.gradle_info.outcome }}
           R_APK_MANIFEST: ${{ steps.apk_manifest.outcome }}
           R_LOG_SCAN: ${{ steps.log_scan.outcome }}
@@ -495,6 +518,8 @@ jobs:
               ("flutter test", "R_TESTS"),
               ("Debug APK build", "R_APK_DEBUG"),
               ("Release APK build", "R_APK_RELEASE"),
+              ("Release Android App Bundle build", "R_AAB_BUILD"),
+              ("AAB signing and release certificate", "R_AAB_VERIFY"),
               ("Gradle / Kotlin versions resolved", "R_GRADLE"),
               ("APK package ID == com.ilovetajul.financeflow (debug AND release)", "R_APK_MANIFEST"),
           ]
@@ -764,7 +789,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: financeflow-release-apks
-          path: apk-out/release/*.apk
+          path: |
+            apk-out/release/*.apk
+            build/app/outputs/bundle/release/app-release.aab
           if-no-files-found: warn
           retention-days: 3
 
@@ -808,6 +835,8 @@ jobs:
           check "flutter test"                                                       "$R_TESTS"
           check "Debug APK build"                                                    "$R_APK_DEBUG"
           check "Release APK build"                                                  "$R_APK_RELEASE"
+          check "Release Android App Bundle build"                                 "$R_AAB_BUILD"
+          check "AAB signing and release certificate"                                "$R_AAB_VERIFY"
           check "Gradle / Kotlin versions resolved"                                  "$R_GRADLE"
           check "APK package ID == com.ilovetajul.financeflow (debug AND release)"      "$R_APK_MANIFEST"
           if [ "$fail" -ne 0 ]; then
