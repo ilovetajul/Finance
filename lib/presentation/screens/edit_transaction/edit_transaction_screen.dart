@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/theme.dart';
 import '../../../core/app_log.dart';
@@ -238,10 +238,10 @@ class _EditTransactionScreenState
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.04),
+                color: Colors.white.withValues(alpha: 0.04),
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
-                    color: AppColors.gold.withOpacity(0.2)),
+                    color: AppColors.gold.withValues(alpha: 0.2)),
               ),
               child: Row(children: [
                 Text(widget.transaction.icon,
@@ -273,10 +273,10 @@ class _EditTransactionScreenState
             Container(
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.04),
+                color: Colors.white.withValues(alpha: 0.04),
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                    color: Colors.white.withOpacity(0.06)),
+                    color: Colors.white.withValues(alpha: 0.06)),
               ),
               child: Row(
                 children: [
@@ -337,7 +337,7 @@ class _EditTransactionScreenState
                 ),
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                    color: _typeColor.withOpacity(0.2)),
+                    color: _typeColor.withValues(alpha: 0.2)),
               ),
               child: Column(children: [
                 const Text('নতুন পরিমাণ',
@@ -429,13 +429,13 @@ class _EditTransactionScreenState
                         const Duration(milliseconds: 200),
                     decoration: BoxDecoration(
                       color: selected
-                          ? _typeColor.withOpacity(0.15)
-                          : Colors.white.withOpacity(0.04),
+                          ? _typeColor.withValues(alpha: 0.15)
+                          : Colors.white.withValues(alpha: 0.04),
                       border: Border.all(
                         color: selected
                             ? _typeColor
                             : Colors.white
-                                .withOpacity(0.07),
+                                .withValues(alpha: 0.07),
                         width: 1.5,
                       ),
                       borderRadius:
@@ -484,16 +484,16 @@ class _EditTransactionScreenState
                   fontSize: 14),
               decoration: InputDecoration(
                 filled: true,
-                fillColor: Colors.white.withOpacity(0.04),
+                fillColor: Colors.white.withValues(alpha: 0.04),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
                   borderSide: BorderSide(
-                      color: Colors.white.withOpacity(0.07)),
+                      color: Colors.white.withValues(alpha: 0.07)),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
                   borderSide: BorderSide(
-                      color: Colors.white.withOpacity(0.07)),
+                      color: Colors.white.withValues(alpha: 0.07)),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
@@ -536,10 +536,10 @@ class _EditTransactionScreenState
                 padding: const EdgeInsets.symmetric(
                     horizontal: 16, vertical: 14),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.04),
+                  color: Colors.white.withValues(alpha: 0.04),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                      color: Colors.white.withOpacity(0.07)),
+                      color: Colors.white.withValues(alpha: 0.07)),
                 ),
                 child: Row(children: [
                   const Icon(Icons.calendar_today_rounded,
@@ -567,7 +567,7 @@ class _EditTransactionScreenState
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: [
                     BoxShadow(
-                      color: AppColors.gold.withOpacity(0.35),
+                      color: AppColors.gold.withValues(alpha: 0.35),
                       blurRadius: 20,
                       offset: const Offset(0, 6),
                     )
