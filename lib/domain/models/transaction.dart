@@ -1,3 +1,5 @@
+import '../../core/money.dart';
+
 enum TransactionType { income, expense }
 
 class Transaction {
@@ -24,6 +26,8 @@ class Transaction {
     this.sourceId,
   });
 
+  int get amountPaise => Money.toMinorUnits(amount);
+
   /// True for entries generated from a debt transaction (see [sourceId]). They
   /// are managed from the debt section and must not be edited or deleted
   /// independently, otherwise the debt ledger and the main ledger would disagree.
@@ -34,6 +38,7 @@ class Transaction {
     'type': type.name,
     'category': category,
     'amount': amount,
+    'amountPaise': amountPaise,
     'note': note,
     'date': date.toIso8601String(),
     'icon': icon,
@@ -44,7 +49,9 @@ class Transaction {
     id: json['id'] as String,
     type: TransactionType.values.byName(json['type'] as String),
     category: json['category'] as String,
-    amount: (json['amount'] as num).toDouble(),
+    amount: json['amountPaise'] is num
+        ? Money.fromMinorUnits((json['amountPaise'] as num).toInt())
+        : (json['amount'] as num).toDouble(),
     note: (json['note'] as String?) ?? '',
     date: DateTime.parse(json['date'] as String),
     icon: json['icon'] as String,
