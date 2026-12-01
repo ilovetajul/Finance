@@ -45,6 +45,7 @@ void main() {
       expect(j['backupVersion'], 2);
       expect(j['appName'], 'FinanceFlow');
       expect(j['appVersion'], isNotNull);
+      expect(j['schemaVersion'], 3);
       expect((j['createdAt'] as String).endsWith('Z'), true); // unambiguous UTC
       expect((j['database']['transactions'] as List).length, 3);
       expect((j['database']['categories'] as List).length, 1);
@@ -330,7 +331,7 @@ void main() {
       final b = await backupOfSeed();
       // existing d1 now looks like "Karim, 10000" while the backup says "Rahim, 5000"
       await h.insertPerson(person('p2', 'Karim'));
-      await update('debt_transactions', {'personId': 'p2', 'amount': 10000.0}, 'd1');
+      await update('debt_transactions', {'personId': 'p2', 'amount': 10000.0, 'amountPaise': 1000000}, 'd1');
       final before = await snapshot();
 
       try {
