@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../app/theme.dart';
 import '../../../core/app_log.dart';
+import '../../../data/local/image_storage.dart';
 import '../../../data/security/lock_timeout.dart';
 import '../../../data/security/pin_service.dart';
 import '../../providers/security_provider.dart';
@@ -56,9 +57,10 @@ class ProfileNotifier extends StateNotifier<UserProfile> {
   }
 
   Future<void> savePhoto(String path) async {
+    final savedPath = await ImageStorage.persist(path, folder: 'profile');
     final p = await SharedPreferences.getInstance();
-    await p.setString('user_photo', path);
-    state = state.copyWith(photoPath: path);
+    await p.setString('user_photo', savedPath);
+    state = state.copyWith(photoPath: savedPath);
   }
 
   /// Stores a salted hash in secure storage (never the PIN itself).
@@ -71,8 +73,8 @@ class ProfileNotifier extends StateNotifier<UserProfile> {
     await _ref.read(lockSettingsProvider.notifier).reload();
   }
 
-  Future<void> disablePin() async {
-    await _pins.disable();
+  Future<void> disablePin({required String currentPin}) async {
+    await _pins.disable(currentPin: currentPin);
     if (!mounted) return;
     state = state.copyWith(pinEnabled: false);
     await _ref.read(lockSettingsProvider.notifier).reload();
@@ -205,44 +207,75 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
-  void _showDisablePinDialog() {
-    showDialog(
+  Future<void> _showDisablePinDialog() async {
+    final pinCtrl = TextEditingController();
+    final currentPin = await showDialog<String>(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         backgroundColor: const Color(0xFF141C2E),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text('PIN বন্ধ করবে?',
             style: TextStyle(color: AppColors.textPrimary, fontFamily: 'Syne', fontWeight: FontWeight.w700)),
-        content: const Text('PIN বন্ধ করলে যে কেউ অ্যাপ খুলতে পারবে।',
-            style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('নিরাপত্তার জন্য বর্তমান ৪ সংখ্যার PIN দিতে হবে।',
+                style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
+            const SizedBox(height: 12),
+            TextField(
+              controller: pinCtrl,
+              autofocus: true,
+              obscureText: true,
+              maxLength: 4,
+              keyboardType: TextInputType.number,
+              style: const TextStyle(color: AppColors.textPrimary, letterSpacing: 8),
+              decoration: const InputDecoration(hintText: 'বর্তমান PIN'),
+            ),
+          ],
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context),
-            child: const Text('বাতিল', style: TextStyle(color: AppColors.textMuted))),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('বাতিল', style: TextStyle(color: AppColors.textMuted)),
+          ),
           ElevatedButton(
-            onPressed: () async {
-              final messenger = ScaffoldMessenger.of(context);
-              Navigator.pop(context);
-              try {
-                await ref.read(profileProvider.notifier).disablePin();
-                messenger.showSnackBar(const SnackBar(
-                  backgroundColor: AppColors.rose, behavior: SnackBarBehavior.floating,
-                  content: Text('PIN বন্ধ হয়েছে', style: TextStyle(color: Colors.white)),
-                ));
-              } catch (e, st) {
-                appLog('Profile.disablePin', e, st);
-                messenger.showSnackBar(const SnackBar(
-                  backgroundColor: AppColors.rose, behavior: SnackBarBehavior.floating,
-                  content: Text('❌ PIN বন্ধ করা যায়নি। আবার চেষ্টা করুন।', style: TextStyle(color: Colors.white)),
-                ));
-              }
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.rose, foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-            child: const Text('বন্ধ করো'),
+            onPressed: () => Navigator.pop(dialogContext, pinCtrl.text.trim()),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.rose, foregroundColor: Colors.white),
+            child: const Text('যাচাই করে বন্ধ করো'),
           ),
         ],
       ),
     );
+    pinCtrl.dispose();
+    if (currentPin == null || !mounted) return;
+
+
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(profileProvider.notifier).disablePin(currentPin: currentPin);
+      if (!mounted) return;
+      messenger.showSnackBar(const SnackBar(
+        backgroundColor: AppColors.rose,
+        behavior: SnackBarBehavior.floating,
+        content: Text('PIN বন্ধ হয়েছে', style: TextStyle(color: Colors.white)),
+      ));
+    } on PinException catch (e) {
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(
+        backgroundColor: AppColors.rose,
+        behavior: SnackBarBehavior.floating,
+        content: Text(e.userMessage, style: const TextStyle(color: Colors.white)),
+      ));
+    } catch (e, st) {
+      appLog('Profile.disablePin', e, st);
+      if (!mounted) return;
+      messenger.showSnackBar(const SnackBar(
+        backgroundColor: AppColors.rose,
+        behavior: SnackBarBehavior.floating,
+        content: Text('PIN বন্ধ করা যায়নি। আবার চেষ্টা করুন।', style: TextStyle(color: Colors.white)),
+      ));
+    }
   }
 
   @override
