@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fl_chart/fl_chart.dart';
 import '../../../app/theme.dart';
+import '../../../core/money.dart';
 import '../../../core/app_log.dart';
 import '../../../domain/models/transaction.dart';
 import '../../providers/transaction_provider.dart';
@@ -19,11 +20,13 @@ class ReportsScreen extends ConsumerWidget {
   ];
 
   Map<String, double> _groupByCategory(List<Transaction> txs) {
-    final map = <String, double>{};
+    final grouped = <String, List<double>>{};
     for (final tx in txs) {
-      map[tx.category] = (map[tx.category] ?? 0) + tx.amount;
+      grouped.putIfAbsent(tx.category, () => []).add(tx.amount);
     }
-    final sorted = map.entries.toList()
+    final totals = grouped.map((category, amounts) =>
+        MapEntry(category, Money.sum(amounts)));
+    final sorted = totals.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
     return Map.fromEntries(sorted);
   }
@@ -40,6 +43,7 @@ class ReportsScreen extends ConsumerWidget {
     final income  = ref.watch(totalIncomeProvider);
     final expense = ref.watch(totalExpenseProvider);
     final balance = ref.watch(balanceProvider);
+    final selectedMonth = ref.watch(selectedMonthProvider);
 
     return Scaffold(
       backgroundColor: AppColors.bg,
@@ -52,7 +56,10 @@ class ReportsScreen extends ConsumerWidget {
           return const Center(child: Text('ডেটা লোড করা যায়নি। অ্যাপ আবার চালু করে দেখুন।'));
         },
           data: (transactions) {
-            final expTxs = transactions
+            final monthTransactions = transactions.where((t) =>
+                t.date.year == selectedMonth.year &&
+                t.date.month == selectedMonth.month).toList();
+            final expTxs = monthTransactions
                 .where((t) => t.type == TransactionType.expense)
                 .toList();
             final expByCategory = _groupByCategory(expTxs);
@@ -120,7 +127,7 @@ class ReportsScreen extends ConsumerWidget {
                             Text(
                               income > 0
                                   ? '${((balance / income) * 100).toStringAsFixed(1)}%'
-                                  : '0%',
+                                  : '—',
                               style: const TextStyle(
                                 color: AppColors.gold,
                                 fontSize: 28,
