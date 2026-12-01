@@ -10,7 +10,7 @@ void initFfi() {
   databaseFactory = databaseFactoryFfi;
 }
 
-/// Fresh in-memory v2 database installed as the DatabaseHelper singleton.
+/// Fresh in-memory v3 database installed as the DatabaseHelper singleton.
 Future<DatabaseHelper> openTestDb() async {
   final db = await DatabaseHelper.openAtPath(inMemoryDatabasePath);
   DatabaseHelper.useDatabaseForTesting(db);

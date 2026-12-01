@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/theme.dart';
+import '../../../core/money.dart';
+import '../../../core/date_ranges.dart';
 import '../../providers/transaction_provider.dart';
 import '../../debt_linked_guard.dart';
 import '../../../domain/models/transaction.dart';
@@ -46,13 +48,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           _filterCategory == null || tx.category == _filterCategory;
 
       // Date filter
-      final matchFrom =
-          _fromDate == null || !tx.date.isBefore(_fromDate!);
-      final matchTo =
-          _toDate == null || !tx.date.isAfter(_toDate!.add(const Duration(days: 1)));
+      final matchDate = DateRanges.contains(tx.date, from: _fromDate, to: _toDate);
 
       return matchQuery && matchType && matchCategory &&
-          matchFrom && matchTo;
+          matchDate;
     }).toList();
   }
 
@@ -86,10 +85,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
     final totalIncome = filtered
         .where((t) => t.type == TransactionType.income)
-        .fold(0.0, (s, t) => s + t.amount);
+        .map((t) => t.amount).moneySum();
     final totalExpense = filtered
         .where((t) => t.type == TransactionType.expense)
-        .fold(0.0, (s, t) => s + t.amount);
+        .map((t) => t.amount).moneySum();
 
     return Scaffold(
       backgroundColor: AppColors.bg,

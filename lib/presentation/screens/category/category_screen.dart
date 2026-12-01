@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/app_log.dart';
+import '../../../core/money.dart';
 import '../../../data/local/database_helper.dart';
 import '../../../app/theme.dart';
 import '../../providers/transaction_provider.dart';
@@ -581,7 +582,7 @@ class _CatList extends StatelessWidget {
           ])),
         ...cats.map((cat) {
           final catTxs = allTxs.where((t) => t.category == cat.name && t.type == cat.type).toList();
-          final total  = catTxs.fold<double>(0, (s, t) => s + t.amount);
+          final total  = Money.sum(catTxs.map((t) => t.amount));
           return GestureDetector(
             // ── Tap → Category detail screen ──────────────────────
             onTap: () => Navigator.push(context, MaterialPageRoute(
@@ -629,7 +630,7 @@ class _CatDetailScreen extends ConsumerWidget {
       data: (txs) => txs.where((t) => t.category == category.name && t.type == category.type).toList()
           ..sort((a, b) => b.date.compareTo(a.date)),
       orElse: () => <Transaction>[]);
-    final total   = liveTxs.fold<double>(0, (s, t) => s + t.amount);
+    final total   = Money.sum(liveTxs.map((t) => t.amount));
     final isIncome = category.type == TransactionType.income;
 
     return Scaffold(

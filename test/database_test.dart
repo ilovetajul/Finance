@@ -27,6 +27,7 @@ void main() {
       all = await h.getAllTransactions();
       final b = all.firstWhere((t) => t.id == 'b');
       expect(b.amount, 99.25);
+      expect((await (await h.database).query('transactions', where: 'id = ?', whereArgs: ['b'])).single['amountPaise'], 9925);
       expect(b.type, TransactionType.income);
 
       await h.deleteTransaction('a');
@@ -119,7 +120,7 @@ void main() {
     });
   });
 
-  group('schema migration v1 -> v2', () {
+  group('schema migration v1 -> v3', () {
     test('existing transactions survive and new structures exist', () async {
       final dir = Directory.systemTemp.createTempSync('ff_mig');
       final path = p.join(dir.path, 'old.db');
@@ -148,6 +149,8 @@ void main() {
       expect(rows[0]['amount'], 123.45);
       expect(rows[0]['date'], '2026-09-30T20:15:00.000');
       expect(rows[0]['sourceId'], isNull);
+      expect(rows[0]['amountPaise'], 12345);
+      expect(rows[1]['amountPaise'], 5000000);
       expect(rows[1]['note'], isNull);
       for (final t in ['categories', 'debt_persons', 'debt_transactions', 'app_meta']) {
         final r = await db.rawQuery(

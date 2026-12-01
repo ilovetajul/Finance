@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import '../../data/local/database_helper.dart';
+import '../../core/money.dart';
 import '../../domain/models/transaction.dart';
 
 /// Shown whenever someone tries to edit/delete a ledger entry that was generated
@@ -89,29 +90,25 @@ final filteredTransactionsProvider =
   );
 });
 
-final totalIncomeProvider = Provider<double>((ref) => ref
+final totalIncomeProvider = Provider<double>((ref) => Money.sum(ref
     .watch(filteredTransactionsProvider)
     .where((t) => t.type == TransactionType.income)
-    .fold(0.0, (s, t) => s + t.amount));
+    .map((t) => t.amount)));
 
-final totalExpenseProvider = Provider<double>((ref) => ref
+final totalExpenseProvider = Provider<double>((ref) => Money.sum(ref
     .watch(filteredTransactionsProvider)
     .where((t) => t.type == TransactionType.expense)
-    .fold(0.0, (s, t) => s + t.amount));
+    .map((t) => t.amount)));
 
-final balanceProvider = Provider<double>((ref) =>
-    ref.watch(totalIncomeProvider) - ref.watch(totalExpenseProvider));
+final balanceProvider = Provider<double>((ref) => Money.fromMinorUnits(
+    Money.toMinorUnits(ref.watch(totalIncomeProvider)) -
+    Money.toMinorUnits(ref.watch(totalExpenseProvider))));
 
 final allTimeBalanceProvider = Provider<double>((ref) {
   return ref.watch(transactionsProvider).maybeWhen(
     data: (txs) {
-      final income = txs
-          .where((t) => t.type == TransactionType.income)
-          .fold(0.0, (s, t) => s + t.amount);
-      final expense = txs
-          .where((t) => t.type == TransactionType.expense)
-          .fold(0.0, (s, t) => s + t.amount);
-      return income - expense;
+      return Money.sum(txs.map((t) =>
+          t.type == TransactionType.income ? t.amount : -t.amount));
     },
     orElse: () => 0.0,
   );

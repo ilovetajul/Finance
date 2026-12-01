@@ -42,6 +42,16 @@ void main() {
     });
   });
 
+  group('Money integer poisha arithmetic', () {
+    test('converts and sums exact two-decimal amounts', () {
+      expect(Money.toMinorUnits(0.1), 10);
+      expect(Money.toMinorUnits(12.34), 1234);
+      expect(Money.fromMinorUnits(1234), 12.34);
+      expect(Money.sum([0.1, 0.2, 0.3]), 0.6);
+      expect(Money.sum([10.01, -0.01]), 10.0);
+    });
+  });
+
   group('Money.format (Bangladeshi grouping, display only)', () {
     test('groups lakh/crore', () {
       expect(Money.format(0), '৳0');

@@ -14,6 +14,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import '../../../app/theme.dart';
+import '../../../core/money.dart';
 import '../../../core/app_log.dart';
 import '../../../data/backup/backup_service.dart';
 import '../../providers/debt_provider.dart';
@@ -421,10 +422,10 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     final cats = ref.watch(categoriesProvider);
     final totalIncome  = txs
         .where((t) => t.type == TransactionType.income)
-        .fold(0.0, (s, t) => s + t.amount);
+        .map((t) => t.amount).moneySum();
     final totalExpense = txs
         .where((t) => t.type == TransactionType.expense)
-        .fold(0.0, (s, t) => s + t.amount);
+        .map((t) => t.amount).moneySum();
 
     return Scaffold(
       backgroundColor: AppColors.bg,

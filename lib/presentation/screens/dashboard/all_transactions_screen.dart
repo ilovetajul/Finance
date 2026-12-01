@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/theme.dart';
+import '../../../core/money.dart';
 import '../../../core/app_log.dart';
 import '../../providers/transaction_provider.dart';
 import '../../../domain/models/transaction.dart';
@@ -87,12 +88,8 @@ class AllTransactionsScreen extends ConsumerWidget {
             itemBuilder: (_, i) {
               final date = grouped.keys.elementAt(i);
               final txs = grouped[date]!;
-              final dayTotal = txs.fold<double>(
-                0,
-                (sum, t) => t.type == TransactionType.income
-                    ? sum + t.amount
-                    : sum - t.amount,
-              );
+              final dayTotal = Money.sum(txs.map((t) =>
+                  t.type == TransactionType.income ? t.amount : -t.amount));
 
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

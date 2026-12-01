@@ -34,6 +34,7 @@ import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import '../../domain/models/transaction.dart' as model;
 import '../../domain/models/debt_model.dart';
+import '../../core/money.dart';
 
 /// What the user is about to lose when deleting a debt person.
 class PersonDeletionSummary {
@@ -159,7 +160,7 @@ class _CategoryState {
 class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._internal();
   static Database? _db;
-  static const int schemaVersion = 2;
+  static const int schemaVersion = 3;
   static const String fileName = 'financeflow.db';
 
   DatabaseHelper._internal();
@@ -211,6 +212,7 @@ class DatabaseHelper {
       )
     ''');
     await _createV2Tables(db);
+    await _migrateTo3(db);
     // Fresh install: nothing to migrate from SharedPreferences for debt, but
     // MigrationService still decides that (it checks for old data first).
   }
@@ -222,6 +224,9 @@ class DatabaseHelper {
         case 2:
           await _migrateTo2(db);
           break;
+        case 3:
+          await _migrateTo3(db);
+          break;
         default:
           throw StateError('Missing migration to version $v');
       }
@@ -232,6 +237,23 @@ class DatabaseHelper {
   static Future<void> _migrateTo2(Database db) async {
     await db.execute('ALTER TABLE transactions ADD COLUMN sourceId TEXT');
     await _createV2Tables(db);
+  }
+
+  /// v2 → v3. Store monetary values as integer poisha while retaining the
+  /// decimal column for compatibility with older backup files and readers.
+  static Future<void> _migrateTo3(Database db) async {
+    await db.execute('ALTER TABLE transactions ADD COLUMN amountPaise INTEGER');
+    await db.execute('''
+      UPDATE transactions
+      SET amountPaise = CAST(ROUND(amount * 100) AS INTEGER)
+      WHERE amountPaise IS NULL
+    ''');
+    await db.execute('ALTER TABLE debt_transactions ADD COLUMN amountPaise INTEGER');
+    await db.execute('''
+      UPDATE debt_transactions
+      SET amountPaise = CAST(ROUND(amount * 100) AS INTEGER)
+      WHERE amountPaise IS NULL
+    ''');
   }
 
   static Future<void> _createV2Tables(Database db) async {
@@ -653,7 +675,7 @@ class DatabaseHelper {
     final db = await database;
     final rows = await db.rawQuery('''
       SELECT COUNT(*) AS c,
-             COALESCE(SUM(CASE type WHEN 'gave' THEN amount ELSE -amount END), 0) AS bal
+             COALESCE(SUM(CASE type WHEN 'gave' THEN COALESCE(amountPaise, CAST(ROUND(amount * 100) AS INTEGER)) ELSE -COALESCE(amountPaise, CAST(ROUND(amount * 100) AS INTEGER)) END), 0) AS balPaise
       FROM debt_transactions WHERE personId = ?
     ''', [personId]);
     final linked = Sqflite.firstIntValue(await db.rawQuery('''
@@ -664,7 +686,7 @@ class DatabaseHelper {
     final r = rows.first;
     return PersonDeletionSummary(
       debtTransactionCount: (r['c'] as num).toInt(),
-      balance: (r['bal'] as num).toDouble(),
+      balance: Money.fromMinorUnits((r['balPaise'] as num).toInt()),
       linkedLedgerCount: linked,
     );
   }

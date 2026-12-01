@@ -2,7 +2,7 @@
 
 A personal finance manager for Android, built with Flutter. It tracks daily income and expenses, keeps a ledger of money you have lent or borrowed (দেনা-পাওনা), shows simple reports, and can back up and restore all of its data. The interface mixes Bengali and English labels and uses the ৳ (Taka) currency symbol.
 
-> Package ID: `com.example.financeflow` · App version: `1.0.0+1` · Database schema version: `2` · Backup format version: `2`
+> Package ID: `com.example.financeflow` · App version: `1.0.0+1` · Database schema version: `3` · Backup format version: `2`
 
 ---
 
@@ -86,6 +86,7 @@ Dates are stored as **local** ISO-8601 strings with no time-zone suffix (for exa
 ### Migrations
 
 * **v1 → v2** (`onUpgrade`, additive only): adds `transactions.sourceId`, creates `categories`, `debt_persons`, `debt_transactions`, `app_meta` and the indexes. Existing transaction rows are not modified.
+* **v2 → v3** (`onUpgrade`, additive): adds `amountPaise` integer columns to `transactions` and `debt_transactions`, backfilled from the existing decimal `amount` values. The decimal amount remains in backup JSON for compatibility.
 * **One-time data copy** (`MigrationService`, run at startup behind a loading/retry screen): copies debt persons, debt transactions and categories that older versions kept in SharedPreferences into SQLite. It validates the data, inserts everything in a single transaction, verifies that every record arrived, and only then records `prefs_migration_v2 = done` in `app_meta`. The old SharedPreferences keys are never deleted. If the migration fails, nothing is marked done and the app shows a retry screen. Debt transactions whose person no longer exists (from an old delete bug) cannot be attached to anyone; they are skipped, left in the old SharedPreferences key, and counted in `app_meta`.
 * A fresh install is seeded with the default categories.
 
@@ -112,7 +113,7 @@ A single JSON file named like `FinanceFlow_Backup_2026-09-30_2015.json` (local t
   "backupVersion": 2,
   "appName": "FinanceFlow",
   "appVersion": "1.0.0",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "createdAt": "2026-09-30T14:15:00.000Z",
   "timezoneOffsetMinutes": 360,
   "database": { "transactions": [], "categories": [] },
