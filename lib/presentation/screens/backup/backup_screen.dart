@@ -252,8 +252,8 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
   // ── Local restore ─────────────────────────────────────────────
   Future<void> _localRestore() async {
     if (_busy) return;
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom, allowedExtensions: ['json']);
+    final result = await FilePicker.pickFiles(
+      type: FileType.custom, allowedExtensions: ['json'], allowMultiple: false);
     if (result == null || result.files.isEmpty) return;
     final path = result.files.first.path;
     if (path == null) {
