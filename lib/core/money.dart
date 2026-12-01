@@ -119,3 +119,8 @@ class Money {
     return '${neg ? '-' : ''}${symbol ? '৳' : ''}$grouped$frac';
   }
 }
+
+/// Convenience extension for summing money values without binary-float drift.
+extension MoneyIterableSum on Iterable<double> {
+  double moneySum() => Money.sum(this);
+}
