@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/theme.dart';
 import '../../../core/money.dart';
@@ -156,12 +156,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                         horizontal: 14, vertical: 7),
                     decoration: BoxDecoration(
                       color: _filterType == t
-                          ? AppColors.gold.withOpacity(0.2)
-                          : Colors.white.withOpacity(0.06),
+                          ? AppColors.gold.withValues(alpha: 0.2)
+                          : Colors.white.withValues(alpha: 0.06),
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
                         color: _filterType == t
-                            ? AppColors.gold : Colors.white.withOpacity(0.08)),
+                            ? AppColors.gold : Colors.white.withValues(alpha: 0.08)),
                     ),
                     child: Text(t,
                       style: TextStyle(
@@ -242,12 +242,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                         horizontal: 14, vertical: 7),
                     decoration: BoxDecoration(
                       color: _filterCategory != null
-                          ? AppColors.purple.withOpacity(0.2)
-                          : Colors.white.withOpacity(0.06),
+                          ? AppColors.purple.withValues(alpha: 0.2)
+                          : Colors.white.withValues(alpha: 0.06),
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
                         color: _filterCategory != null
-                            ? AppColors.purple : Colors.white.withOpacity(0.08)),
+                            ? AppColors.purple : Colors.white.withValues(alpha: 0.08)),
                     ),
                     child: Row(children: [
                       Text(_filterCategory ?? '🏷️ Category',
@@ -334,15 +334,15 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                             decoration: BoxDecoration(
                               color: const Color(0xFF141C2E),
                               borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: Colors.white.withOpacity(0.06)),
+                              border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
                             ),
                             child: Row(children: [
                               Container(
                                 width: 42, height: 42,
                                 decoration: BoxDecoration(
                                   color: isIncome
-                                      ? AppColors.teal.withOpacity(0.15)
-                                      : AppColors.rose.withOpacity(0.15),
+                                      ? AppColors.teal.withValues(alpha: 0.15)
+                                      : AppColors.rose.withValues(alpha: 0.15),
                                   borderRadius: BorderRadius.circular(13),
                                 ),
                                 child: Center(child: Text(tx.icon,
@@ -396,10 +396,10 @@ class _DateChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
-          color: active ? AppColors.teal.withOpacity(0.2) : Colors.white.withOpacity(0.06),
+          color: active ? AppColors.teal.withValues(alpha: 0.2) : Colors.white.withValues(alpha: 0.06),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: active ? AppColors.teal : Colors.white.withOpacity(0.08)),
+            color: active ? AppColors.teal : Colors.white.withValues(alpha: 0.08)),
         ),
         child: Row(children: [
           Text('$icon $label',
