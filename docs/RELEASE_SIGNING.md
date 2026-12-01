@@ -14,9 +14,10 @@ No keystore, password or key is stored in this repository. `*.jks`, `*.keystore`
 ## Why a stable release key matters
 
 * **Google Drive backup:** Google Sign-In accepts the app only if the SHA-1 of the key that signed the installed
-  APK is registered on an Android OAuth client for `com.ilovetajul.financeflow`. A debug key created on a GitHub
-  runner may differ from run to run (not verified; sign-in did work on one CI-built APK whose SHA-1 was registered),
-  in which case every new CI APK would need its SHA-1 registered again. A stable release key avoids that.
+  APK is registered on an Android OAuth client for `com.ilovetajul.financeflow`. CI Run #40 confirmed that the
+  configured release keystore was used and that universal and ABI-split release APKs shared the same certificate.
+  The release certificate SHA-1 is `E7:79:DD:AB:43:F1:4C:2D:6D:99:D2:09:E5:E0:4C:60:7F:8A:AC:67`.
+  The new production package still needs its own Android OAuth client in Google Cloud.
 * **Updates:** Android only installs an update if it is signed with the same key as the installed app.
 
 ## One-time setup
@@ -61,15 +62,15 @@ access to secrets, so they fall back to the debug key.
 To confirm which key signed a build, open the run's Summary or the step "Signing certificate diagnostic": it prints
 the SHA-1 and SHA-256 of both release APKs. They must equal the values from step 2.
 
-## Google Cloud: SHA-1 action required after switching to the release keystore
+## Google Cloud: production package registration required
 
-Google Sign-In (Drive backup) will fail with the release APK until the release key is registered:
+Google Sign-In (Drive backup) will fail for the new package until the production package ID and release
+certificate SHA-1 are registered together:
 
 1. Google Cloud Console -> the **FinanceFlow** project (the one where the Drive API is enabled)
    -> APIs & Services -> Credentials.
 2. Create a **new OAuth client ID of type "Android"** with package name `com.ilovetajul.financeflow` and the
-   **SHA-1 of the release keystore** (step 2). Keep the existing client that has the old SHA-1 if you still use
-   debug-signed builds.
+   release certificate SHA-1 shown above. Keep any old OAuth client only if an older installed app still needs it.
 3. If you later publish through Google Play with *Play App Signing*, also register the SHA-1 shown by Play Console
    (Play re-signs the app with its own key).
 
