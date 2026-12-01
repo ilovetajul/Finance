@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'dart:io';
@@ -250,7 +250,7 @@ class _PdfExportScreenState extends ConsumerState<PdfExportScreen> {
         ])),
         const SizedBox(height: 20),
         Container(padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: const Color(0xFF141C2E), borderRadius: BorderRadius.circular(18), border: Border.all(color: Colors.white.withOpacity(0.06))),
+          decoration: BoxDecoration(color: const Color(0xFF141C2E), borderRadius: BorderRadius.circular(18), border: Border.all(color: Colors.white.withValues(alpha: 0.06))),
           child: Column(children: [
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
               const Text('Preview', style: TextStyle(color: AppColors.textPrimary, fontSize: 14, fontWeight: FontWeight.w700, fontFamily: 'Syne')),
@@ -267,7 +267,7 @@ class _PdfExportScreenState extends ConsumerState<PdfExportScreen> {
           ])),
         const SizedBox(height: 16),
         Container(padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: AppColors.teal.withOpacity(0.08), borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.teal.withOpacity(0.2))),
+          decoration: BoxDecoration(color: AppColors.teal.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.teal.withValues(alpha: 0.2))),
           child: const Row(children: [
             Text('📄', style: TextStyle(fontSize: 16)), SizedBox(width: 8),
             Expanded(child: Text('Offline PDF — internet ছাড়াই তৈরি হবে। Bengali font ফোনে থাকলে সঠিক দেখাবে।',
@@ -280,15 +280,15 @@ class _PdfExportScreenState extends ConsumerState<PdfExportScreen> {
             child: Container(width: double.infinity, height: 56,
               decoration: BoxDecoration(
                 gradient: filtered.isEmpty ? null : AppColors.gradGold,
-                color: filtered.isEmpty ? Colors.white.withOpacity(0.07) : null,
+                color: filtered.isEmpty ? Colors.white.withValues(alpha: 0.07) : null,
                 borderRadius: BorderRadius.circular(16),
-                boxShadow: filtered.isEmpty ? null : [BoxShadow(color: AppColors.gold.withOpacity(0.35), blurRadius: 20, offset: const Offset(0, 6))]),
+                boxShadow: filtered.isEmpty ? null : [BoxShadow(color: AppColors.gold.withValues(alpha: 0.35), blurRadius: 20, offset: const Offset(0, 6))]),
               alignment: Alignment.center,
               child: Text(filtered.isEmpty ? 'এই সময়ে কোনো লেনদেন নেই' : '📄  PDF তৈরি করো',
                 style: TextStyle(color: filtered.isEmpty ? AppColors.textMuted : const Color(0xFF0A0E1A), fontSize: 16, fontWeight: FontWeight.w800, fontFamily: 'Syne')))),
         if (_generating)
           Container(width: double.infinity, height: 56,
-            decoration: BoxDecoration(color: AppColors.gold.withOpacity(0.1), borderRadius: BorderRadius.circular(16)),
+            decoration: BoxDecoration(color: AppColors.gold.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(16)),
             child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: AppColors.gold, strokeWidth: 2)),
               SizedBox(width: 12),
@@ -297,7 +297,7 @@ class _PdfExportScreenState extends ConsumerState<PdfExportScreen> {
         if (_savedPath != null) ...[
           const SizedBox(height: 12),
           Container(padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(color: AppColors.teal.withOpacity(0.1), borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.teal.withOpacity(0.3))),
+            decoration: BoxDecoration(color: AppColors.teal.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.teal.withValues(alpha: 0.3))),
             child: const Row(children: [
               Text('✅', style: TextStyle(fontSize: 20)), SizedBox(width: 12),
               Expanded(child: Text('PDF তৈরি হয়েছে!\nDownload/FinanceFlow/ তে save হয়েছে।',
@@ -330,7 +330,7 @@ class _DateBtn extends StatelessWidget {
   @override
   Widget build(BuildContext context) => GestureDetector(onTap: onTap,
     child: Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      decoration: BoxDecoration(color: const Color(0xFF141C2E), borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.gold.withOpacity(0.3))),
+      decoration: BoxDecoration(color: const Color(0xFF141C2E), borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.gold.withValues(alpha: 0.3))),
       child: Row(children: [
         const Icon(Icons.calendar_today_rounded, color: AppColors.gold, size: 16), const SizedBox(width: 8),
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -345,7 +345,7 @@ class _QuickBtn extends StatelessWidget {
   @override
   Widget build(BuildContext context) => GestureDetector(onTap: onTap,
     child: Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-      decoration: BoxDecoration(color: Colors.white.withOpacity(0.06), borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.white.withOpacity(0.08))),
+      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.white.withValues(alpha: 0.08))),
       child: Text(label, style: const TextStyle(color: AppColors.textMuted, fontSize: 12))));
 }
 
