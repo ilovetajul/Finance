@@ -107,14 +107,8 @@ final balanceProvider = Provider<double>((ref) => Money.fromMinorUnits(
 final allTimeBalanceProvider = Provider<double>((ref) {
   return ref.watch(transactionsProvider).maybeWhen(
     data: (txs) {
-      final income = txs
-          .where((t) => t.type == TransactionType.income)
-          .fold(0.0, (s, t) => s + t.amount);
-      final expense = txs
-          .where((t) => t.type == TransactionType.expense)
-          .fold(0.0, (s, t) => s + t.amount);
-      return Money.fromMinorUnits(
-          Money.toMinorUnits(income) - Money.toMinorUnits(expense));
+      return Money.sum(txs.map((t) =>
+          t.type == TransactionType.income ? t.amount : -t.amount));
     },
     orElse: () => 0.0,
   );
