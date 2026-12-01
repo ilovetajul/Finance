@@ -9,12 +9,12 @@
 | Only some values provided | the build **fails** on purpose (so a half-configured pipeline can never ship a debug-signed release) |
 
 No keystore, password or key is stored in this repository. `*.jks`, `*.keystore`, `*.p12` and
-`android/key.properties` are git-ignored. The package ID stays `com.example.financeflow`.
+`android/key.properties` are git-ignored. The package ID stays `com.ilovetajul.financeflow`.
 
 ## Why a stable release key matters
 
 * **Google Drive backup:** Google Sign-In accepts the app only if the SHA-1 of the key that signed the installed
-  APK is registered on an Android OAuth client for `com.example.financeflow`. A debug key created on a GitHub
+  APK is registered on an Android OAuth client for `com.ilovetajul.financeflow`. A debug key created on a GitHub
   runner may differ from run to run (not verified; sign-in did work on one CI-built APK whose SHA-1 was registered),
   in which case every new CI APK would need its SHA-1 registered again. A stable release key avoids that.
 * **Updates:** Android only installs an update if it is signed with the same key as the installed app.
@@ -67,7 +67,7 @@ Google Sign-In (Drive backup) will fail with the release APK until the release k
 
 1. Google Cloud Console -> the **FinanceFlow** project (the one where the Drive API is enabled)
    -> APIs & Services -> Credentials.
-2. Create a **new OAuth client ID of type "Android"** with package name `com.example.financeflow` and the
+2. Create a **new OAuth client ID of type "Android"** with package name `com.ilovetajul.financeflow` and the
    **SHA-1 of the release keystore** (step 2). Keep the existing client that has the old SHA-1 if you still use
    debug-signed builds.
 3. If you later publish through Google Play with *Play App Signing*, also register the SHA-1 shown by Play Console
