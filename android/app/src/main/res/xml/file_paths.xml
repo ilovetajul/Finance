@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
-    <external-path name="external_files" path="."/>
-    <external-cache-path name="external_cache" path="."/>
-    <files-path name="files" path="."/>
-    <cache-path name="cache" path="."/>
-    <root-path name="root" path="/"/>
-    <external-files-path name="external_storage" path="."/>
+    <!-- Expose only app-private storage. Never grant access to filesystem root or shared storage. -->
+    <files-path name="app_files" path="."/>
+    <cache-path name="app_cache" path="."/>
 </paths>
