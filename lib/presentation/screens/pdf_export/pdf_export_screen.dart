@@ -136,7 +136,8 @@ class _PdfExportScreenState extends ConsumerState<PdfExportScreen> {
           // Transaction rows
           ...grouped.entries.expand((entry) {
             final dayTxs = entry.value;
-            final dayBal = dayTxs.fold<double>(0, (s, t) => t.type == TransactionType.income ? s + t.amount : s - t.amount);
+            final dayBal = Money.sum(dayTxs.map((t) =>
+                t.type == TransactionType.income ? t.amount : -t.amount));
             return [
               pw.Container(
                 color: const PdfColor.fromInt(0xFFFDF3CE),
