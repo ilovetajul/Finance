@@ -261,7 +261,7 @@ jobs:
             echo "=== $apk" | tee -a logs/08-apk-manifest.txt
             if [ ! -f "$apk" ]; then echo "MISSING $apk" | tee -a logs/08-apk-manifest.txt; rc=1; continue; fi
             "$AAPT" dump badging "$apk" | grep -E "^package:|^sdkVersion|^targetSdkVersion|^uses-permission" | tee -a logs/08-apk-manifest.txt
-            "$AAPT" dump badging "$apk" | grep -q "^package: name='com.example.financeflow'" || { echo "WRONG PACKAGE ID in $apk" | tee -a logs/08-apk-manifest.txt; rc=1; }
+            "$AAPT" dump badging "$apk" | grep -q "^package: name='com.ilovetajul.financeflow'" || { echo "WRONG PACKAGE ID in $apk" | tee -a logs/08-apk-manifest.txt; rc=1; }
           done
           exit $rc
 
@@ -496,7 +496,7 @@ jobs:
               ("Debug APK build", "R_APK_DEBUG"),
               ("Release APK build", "R_APK_RELEASE"),
               ("Gradle / Kotlin versions resolved", "R_GRADLE"),
-              ("APK package ID == com.example.financeflow (debug AND release)", "R_APK_MANIFEST"),
+              ("APK package ID == com.ilovetajul.financeflow (debug AND release)", "R_APK_MANIFEST"),
           ]
 
           def outcome(var):
@@ -809,7 +809,7 @@ jobs:
           check "Debug APK build"                                                    "$R_APK_DEBUG"
           check "Release APK build"                                                  "$R_APK_RELEASE"
           check "Gradle / Kotlin versions resolved"                                  "$R_GRADLE"
-          check "APK package ID == com.example.financeflow (debug AND release)"      "$R_APK_MANIFEST"
+          check "APK package ID == com.ilovetajul.financeflow (debug AND release)"      "$R_APK_MANIFEST"
           if [ "$fail" -ne 0 ]; then
             echo "::error title=Verification failed::At least one required step did not succeed - see the PASS/FAIL list in this step's log."
             exit 1
