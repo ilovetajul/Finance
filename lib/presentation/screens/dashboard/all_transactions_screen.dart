@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/theme.dart';
 import '../../../core/money.dart';
@@ -206,20 +206,20 @@ class _DeleteableTile extends ConsumerWidget {
           color: const Color(0xFF141C2E),
           borderRadius: BorderRadius.circular(16),
           border:
-              Border.all(color: Colors.white.withOpacity(0.06)),
+              Border.all(color: Colors.white.withValues(alpha: 0.06)),
         ),
         child: Row(children: [
           Container(
             width: 42, height: 42,
             decoration: BoxDecoration(
               color: isIncome
-                  ? AppColors.teal.withOpacity(0.15)
-                  : AppColors.rose.withOpacity(0.15),
+                  ? AppColors.teal.withValues(alpha: 0.15)
+                  : AppColors.rose.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(13),
               border: Border.all(
                 color: isIncome
-                    ? AppColors.teal.withOpacity(0.3)
-                    : AppColors.rose.withOpacity(0.3),
+                    ? AppColors.teal.withValues(alpha: 0.3)
+                    : AppColors.rose.withValues(alpha: 0.3),
               ),
             ),
             child: Center(
