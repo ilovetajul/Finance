@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/theme.dart';
 import '../../../core/app_log.dart';
 import '../../../core/money.dart';
+import '../../../core/calculator_math.dart';
 import '../../../domain/models/transaction.dart';
 import '../../providers/transaction_provider.dart';
 import '../category/category_screen.dart';
@@ -249,61 +250,115 @@ class _CalcState extends State<_CalcSheet> {
     return double.parse(v.toStringAsFixed(8)).toString();
   }
 
-  double _calc(double a, String op, double b) {
-    switch (op) {
-      case '+': return a + b;
-      case '-': return a - b;
-      case '×': return a * b;
-      case '÷': return b != 0 ? a / b : 0;
-    }
-    return b;
+  double? _calc(double a, String op, double b) =>
+      CalculatorMath.calculate(a, op, b);
+
+  void _showCalculationError() {
+    _display = 'Error';
+    _expr = 'শূন্য দিয়ে ভাগ করা যায় না';
+    _acc = null;
+    _op = null;
+    _fresh = true;
   }
 
   void _press(String v) {
     setState(() {
       if (v == 'C') {
-        _display = '0'; _expr = ''; _acc = null; _op = null; _fresh = false; return;
+        _display = '0';
+        _expr = '';
+        _acc = null;
+        _op = null;
+        _fresh = false;
+        return;
       }
+
+      if (_display == 'Error') {
+        if (RegExp(r'^\d$').hasMatch(v)) {
+          _display = v;
+          _expr = '';
+          _acc = null;
+          _op = null;
+          _fresh = false;
+        }
+        return;
+      }
+
       if (v == '⌫') {
-        _display = _display.length > 1 ? _display.substring(0, _display.length - 1) : '0'; return;
+        _display = _display.length > 1
+            ? _display.substring(0, _display.length - 1)
+            : '0';
+        return;
+      }
+
+      if (v == '%') {
+        if (!_fresh) {
+          final current = double.tryParse(_display);
+          final result = current == null
+              ? null
+              : CalculatorMath.percentage(current);
+          if (result == null) {
+            _showCalculationError();
+          } else {
+            _display = _fmt(result);
+            _expr = '$_display%';
+          }
+        }
+        return;
       }
 
       if (['+', '-', '×', '÷'].contains(v)) {
-        final cur = double.tryParse(_display) ?? 0;
+        final current = double.tryParse(_display) ?? 0;
         if (_acc != null && _op != null && !_fresh) {
-          // ── Chained op: compute running total and show it ──────
-          final res = _calc(_acc!, _op!, cur);
-          _acc     = res;
-          _display = _fmt(res);      // <-- shows the result live
+          final result = _calc(_acc!, _op!, current);
+          if (result == null) {
+            _showCalculationError();
+            return;
+          }
+          _acc = result;
+          _display = _fmt(result);
         } else {
-          _acc = cur;
+          _acc = current;
         }
-        _op    = v;
-        _expr  = '$_display $v';
+        _op = v;
+        _expr = '$_display $v';
         _fresh = true;
         return;
       }
 
       if (v == '=') {
         if (_acc != null && _op != null) {
-          final cur = double.tryParse(_display) ?? 0;
-          final res = _calc(_acc!, _op!, cur);
-          _expr    = '$_expr ${_fresh ? '0' : _display} =';
-          _display = _fmt(res);
-          _acc = null; _op = null; _fresh = true;
+          final current = double.tryParse(_display) ?? 0;
+          final result = _calc(_acc!, _op!, current);
+          if (result == null) {
+            _showCalculationError();
+            return;
+          }
+          _expr = '$_expr ${_fresh ? '0' : _display} =';
+          _display = _fmt(result);
+          _acc = null;
+          _op = null;
+          _fresh = true;
         }
         return;
       }
 
       if (v == '.') {
-        if (_fresh) { _display = '0.'; _fresh = false; return; }
+        if (_fresh) {
+          _display = '0.';
+          _fresh = false;
+          return;
+        }
         if (!_display.contains('.')) _display += '.';
         return;
       }
 
       // Digit
-      if (_fresh || _display == '0') { _display = v; _fresh = false; }
-      else if (_display.length < 12) _display += v;
+      if (_fresh || _display == '0') {
+        _display = v;
+        _fresh = false;
+      } else if (_display.length < 12) {
+        _display += v;
+      }
     });
   }
 
@@ -366,12 +421,14 @@ class _CalcState extends State<_CalcSheet> {
               Expanded(child: Padding(padding: const EdgeInsets.all(4),
                 child: GestureDetector(
                   onTap: () {
-                    double result;
-                    if (_acc != null && _op != null && !_fresh) {
-                      final cur = double.tryParse(_display) ?? 0;
-                      result = _calc(_acc!, _op!, cur);
-                    } else {
-                      result = double.tryParse(_display) ?? 0;
+                    final result = _display == 'Error'
+                        ? null
+                        : (_acc != null && _op != null && !_fresh
+                            ? _calc(_acc!, _op!, double.tryParse(_display) ?? 0)
+                            : double.tryParse(_display));
+                    if (result == null) {
+                      setState(_showCalculationError);
+                      return;
                     }
                     widget.onResult(_fmt(result));
                     Navigator.pop(context);
