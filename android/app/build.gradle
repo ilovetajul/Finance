@@ -73,12 +73,12 @@ android {
     ndkVersion flutter.ndkVersion
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_1_8
-        targetCompatibility JavaVersion.VERSION_1_8
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
     }
 
     kotlinOptions {
-        jvmTarget = '1.8'
+        jvmTarget = '17'
     }
 
     sourceSets {
@@ -87,8 +87,8 @@ android {
 
     defaultConfig {
         applicationId "com.ilovetajul.financeflow"
-        // 21 is the floor required by google_sign_in / image_picker / printing.
-        minSdkVersion Math.max(flutter.minSdkVersion, 21)
+        // Flutter 3.50 sets the supported Android floor to API 24.
+        minSdkVersion flutter.minSdkVersion
         targetSdkVersion flutter.targetSdkVersion
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName
