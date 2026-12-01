@@ -498,8 +498,6 @@ jobs:
           R_APK_RELEASE: ${{ steps.apk_release.outcome }}
           R_AAB_BUILD: ${{ steps.aab_release.outcome }}
           R_AAB_VERIFY: ${{ steps.aab_verify.outcome }}
-          R_AAB_BUILD: ${{ steps.aab_release.outcome }}
-          R_AAB_VERIFY: ${{ steps.aab_verify.outcome }}
           R_GRADLE: ${{ steps.gradle_info.outcome }}
           R_APK_MANIFEST: ${{ steps.apk_manifest.outcome }}
           R_LOG_SCAN: ${{ steps.log_scan.outcome }}
@@ -813,6 +811,8 @@ jobs:
           R_TESTS: ${{ steps.tests.outcome }}
           R_APK_DEBUG: ${{ steps.apk_debug.outcome }}
           R_APK_RELEASE: ${{ steps.apk_release.outcome }}
+          R_AAB_BUILD: ${{ steps.aab_release.outcome }}
+          R_AAB_VERIFY: ${{ steps.aab_verify.outcome }}
           R_GRADLE: ${{ steps.gradle_info.outcome }}
           R_APK_MANIFEST: ${{ steps.apk_manifest.outcome }}
           R_LOG_SCAN: ${{ steps.log_scan.outcome }}
