@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/theme.dart';
+import '../../../core/money.dart';
 import '../../providers/transaction_provider.dart';
 import '../../debt_linked_guard.dart';
 import '../../../domain/models/transaction.dart';
@@ -17,8 +18,8 @@ class AllTransactionsScreen extends ConsumerWidget {
     final filtered      = ref.watch(filteredTransactionsProvider);
     final months = ['জানুয়ারি','ফেব্রুয়ারি','মার্চ','এপ্রিল','মে','জুন','জুলাই','আগস্ট','সেপ্টেম্বর','অক্টোবর','নভেম্বর','ডিসেম্বর'];
 
-    final totalIncome  = filtered.where((t) => t.type == TransactionType.income).fold(0.0,  (s, t) => s + t.amount);
-    final totalExpense = filtered.where((t) => t.type == TransactionType.expense).fold(0.0, (s, t) => s + t.amount);
+    final totalIncome  = Money.sum(filtered.where((t) => t.type == TransactionType.income).map((t) => t.amount));
+    final totalExpense = Money.sum(filtered.where((t) => t.type == TransactionType.expense).map((t) => t.amount));
 
     // Group by date
     final grouped = <String, List<Transaction>>{};
@@ -81,7 +82,7 @@ class AllTransactionsScreen extends ConsumerWidget {
                     final txs  = grouped[key]!;
                     final parts = key.split('-');
                     final dateStr = '${parts[2]}/${parts[1]}/${parts[0]}';
-                    final dayBal  = txs.fold<double>(0, (s, t) => t.type == TransactionType.income ? s + t.amount : s - t.amount);
+                    final dayBal  = Money.sum(txs.map((t) => t.type == TransactionType.income ? t.amount : -t.amount));
 
                     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       // Date header
