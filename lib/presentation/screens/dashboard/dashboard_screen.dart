@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'dart:io';
 import '../../../app/theme.dart';
+import '../../../core/money.dart';
+import '../../../core/date_ranges.dart';
 import '../../providers/transaction_provider.dart';
 import '../../debt_linked_guard.dart';
 import '../../providers/debt_provider.dart';
@@ -29,7 +31,7 @@ class DashboardScreen extends ConsumerWidget {
     );
     final selectedMonth = ref.watch(selectedMonthProvider);
     final filtered = ref.watch(filteredTransactionsProvider);
-    final balance = ref.watch(allTimeBalanceProvider);
+    final balance = ref.watch(balanceProvider);
     final monthIncome = ref.watch(totalIncomeProvider);
     final monthExpense = ref.watch(totalExpenseProvider);
     final profile = ref.watch(profileProvider);
@@ -44,16 +46,17 @@ class DashboardScreen extends ConsumerWidget {
         .toList();
     final todayIncome = todayTxs
         .where((t) => t.type == TransactionType.income)
-        .fold(0.0, (s, t) => s + t.amount);
+        .map((t) => t.amount).moneySum();
     final todayExpense = todayTxs
         .where((t) => t.type == TransactionType.expense)
-        .fold(0.0, (s, t) => s + t.amount);
+        .map((t) => t.amount).moneySum();
 
-    final weekStart = now.subtract(Duration(days: now.weekday - 1));
+    final weekStart = DateRanges.startOfWeek(now);
+    final weekEndExclusive = DateRanges.endOfTodayExclusive(now);
     final weekTxs = allTxs
         .where((t) =>
-            t.date.isAfter(weekStart.subtract(const Duration(days: 1))) &&
-            t.date.isBefore(now.add(const Duration(days: 1))))
+            !t.date.isBefore(weekStart) &&
+            t.date.isBefore(weekEndExclusive))
         .toList();
 
     final lastMonth = DateTime(now.year, now.month - 1);
@@ -64,11 +67,12 @@ class DashboardScreen extends ConsumerWidget {
         .toList();
     final lastMonthIncome = lastMonthTxs
         .where((t) => t.type == TransactionType.income)
-        .fold(0.0, (s, t) => s + t.amount);
+        .map((t) => t.amount).moneySum();
     final lastMonthExpense = lastMonthTxs
         .where((t) => t.type == TransactionType.expense)
-        .fold(0.0, (s, t) => s + t.amount);
-    final lastMonthBalance = lastMonthIncome - lastMonthExpense;
+        .map((t) => t.amount).moneySum();
+    final lastMonthBalance = Money.fromMinorUnits(
+        Money.toMinorUnits(lastMonthIncome) - Money.toMinorUnits(lastMonthExpense));
 
     final months = [
       'জানু', 'ফেব্রু', 'মার্চ', 'এপ্রিল',
@@ -322,10 +326,10 @@ class DashboardScreen extends ConsumerWidget {
                         title: 'এই সপ্তাহ',
                         income: weekTxs
                             .where((t) => t.type == TransactionType.income)
-                            .fold(0.0, (s, t) => s + t.amount),
+                            .map((t) => t.amount).moneySum(),
                         expense: weekTxs
                             .where((t) => t.type == TransactionType.expense)
-                            .fold(0.0, (s, t) => s + t.amount),
+                            .map((t) => t.amount).moneySum(),
                         icon: '📆',
                       ),
                     ],
