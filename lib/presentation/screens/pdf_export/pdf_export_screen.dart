@@ -306,7 +306,9 @@ class _PdfExportScreenState extends ConsumerState<PdfExportScreen> {
           const SizedBox(height: 10),
           Row(children: [
             Expanded(child: GestureDetector(
-              onTap: () async { if (_savedPath != null) await Share.shareXFiles([XFile(_savedPath!)], subject: 'FinanceFlow Report'); },
+              onTap: () async { if (_savedPath != null) await SharePlus.instance.share(
+                ShareParams(files: [XFile(_savedPath!)], subject: 'FinanceFlow Report'),
+              ); },
               child: Container(height: 50, decoration: BoxDecoration(gradient: AppColors.gradTeal, borderRadius: BorderRadius.circular(14)),
                 alignment: Alignment.center, child: const Text('📤 Share', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800, fontFamily: 'Syne'))))),
             const SizedBox(width: 10),
