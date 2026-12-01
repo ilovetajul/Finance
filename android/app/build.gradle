@@ -69,7 +69,7 @@ android {
     // google-services.json. Google Drive sign-in additionally requires an
     // Android OAuth client in Google Cloud for THIS package + the SHA-1 of the
     // key that signs the APK (see docs/GOOGLE_DRIVE_SETUP.md).
-    namespace "com.example.financeflow"
+    namespace "com.ilovetajul.financeflow"
     compileSdk flutter.compileSdkVersion
     ndkVersion flutter.ndkVersion
 
@@ -87,7 +87,7 @@ android {
     }
 
     defaultConfig {
-        applicationId "com.example.financeflow"
+        applicationId "com.ilovetajul.financeflow"
         // 21 is the floor required by google_sign_in / image_picker / printing.
         minSdkVersion Math.max(flutter.minSdkVersion, 21)
         targetSdkVersion flutter.targetSdkVersion
