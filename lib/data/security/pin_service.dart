@@ -90,7 +90,7 @@ class PinService {
   static const prefBlockedUntil = 'pin_blocked_until_ms';
   static const secretKey = 'pin_hash_v1';
 
-  static const defaultIterations = 10000;
+  static const defaultIterations = 120000;
   static const freeAttempts = 5;
   static const maxDelay = Duration(minutes: 5);
 
@@ -147,7 +147,21 @@ class PinService {
     }
   }
 
-  Future<void> disable() async {
+  /// Disabling the lock requires the currently configured PIN.
+  Future<void> disable({required String currentPin}) async {
+    final result = await verify(currentPin);
+    if (!result.isOk) {
+      final message = switch (result.outcome) {
+        PinOutcome.throttled => 'অনেকবার ভুল PIN দেওয়া হয়েছে। একটু পরে চেষ্টা করুন।',
+        PinOutcome.wrong => 'বর্তমান PIN সঠিক নয়।',
+        _ => 'PIN যাচাই করা যায়নি। নিরাপত্তার কারণে PIN বন্ধ করা হয়নি।',
+      };
+      throw PinException(message);
+    }
+    await _disable();
+  }
+
+  Future<void> _disable() async {
     final p = await SharedPreferences.getInstance();
     await p.setBool(prefEnabled, false);
     await p.remove(prefLegacyPin);
@@ -224,7 +238,7 @@ class PinService {
 
   /// Used when [PinOutcome.credentialMissing] is reported: nothing can ever
   /// unlock the app, so the lock is switched off and the user must set a new PIN.
-  Future<void> resetBrokenLock() => disable();
+  Future<void> resetBrokenLock() => _disable();
 
   // ── legacy migration ─────────────────────────────────────────────────────
   Future<LegacyMigration> migrateLegacyIfNeeded() async {
