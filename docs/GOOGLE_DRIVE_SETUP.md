@@ -25,10 +25,10 @@ GoogleSignIn(scopes: ['email', 'https://www.googleapis.com/auth/drive.appdata'])
 
 ## Package ID
 
-`com.example.financeflow` – identical in `android/app/build.gradle` (namespace and
+`com.ilovetajul.financeflow` – identical in `android/app/build.gradle` (namespace and
 applicationId), `MainActivity.kt` and `google-services.json`. The previous CI built
 with a generated ID (`com.example.temp_app`); if your OAuth client was ever created
-for that ID it must be replaced/added for `com.example.financeflow`.
+for that ID it must be replaced/added for `com.ilovetajul.financeflow`.
 
 ## What you must configure in Google Cloud (I cannot do or check this)
 
@@ -37,7 +37,7 @@ for that ID it must be replaced/added for `com.example.financeflow`.
    `https://www.googleapis.com/auth/drive.appdata`. While the consent screen is in
    *Testing* status, only accounts listed as test users can sign in.
 3. An **OAuth client ID of type "Android"** with:
-   * Package name: `com.example.financeflow`
+   * Package name: `com.ilovetajul.financeflow`
    * SHA-1 certificate fingerprint of the key that signs the APK being installed.
 4. If the app is ever published through Google Play with *Play App Signing*, also add
    the SHA-1 of Play's app-signing key (shown in Play Console).
@@ -57,7 +57,7 @@ client (before the Phase-1 patch; that patch did not modify the sign-in code and
 runner's debug key is identical from one run to the next has **not been verified**; if it changes, each new SHA-1 has to
 be registered again. Once a stable release keystore is configured (GitHub Secrets, see
 [`RELEASE_SIGNING.md`](RELEASE_SIGNING.md)), CI release APKs are signed with it. **Its SHA-1 must then be registered
-on an Android OAuth client for `com.example.financeflow`** in Google Cloud (steps in `RELEASE_SIGNING.md`).
+on an Android OAuth client for `com.ilovetajul.financeflow`** in Google Cloud (steps in `RELEASE_SIGNING.md`).
 
 ## Symptoms when it is misconfigured
 
