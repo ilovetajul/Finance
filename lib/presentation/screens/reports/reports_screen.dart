@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fl_chart/fl_chart.dart';
 import '../../../app/theme.dart';
@@ -111,7 +111,7 @@ class ReportsScreen extends ConsumerWidget {
                       color: const Color(0xFF141C2E),
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
-                          color: Colors.white.withOpacity(0.06)),
+                          color: Colors.white.withValues(alpha: 0.06)),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -159,7 +159,7 @@ class ReportsScreen extends ConsumerWidget {
                         color: const Color(0xFF141C2E),
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
-                            color: Colors.white.withOpacity(0.06)),
+                            color: Colors.white.withValues(alpha: 0.06)),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -256,7 +256,7 @@ class ReportsScreen extends ConsumerWidget {
                         color: const Color(0xFF141C2E),
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
-                            color: Colors.white.withOpacity(0.06)),
+                            color: Colors.white.withValues(alpha: 0.06)),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -320,7 +320,7 @@ class ReportsScreen extends ConsumerWidget {
                                     value: pct,
                                     minHeight: 5,
                                     backgroundColor:
-                                        Colors.white.withOpacity(0.06),
+                                        Colors.white.withValues(alpha: 0.06),
                                     valueColor:
                                         AlwaysStoppedAnimation(color),
                                   ),
@@ -337,7 +337,7 @@ class ReportsScreen extends ConsumerWidget {
                     Container(
                       padding: const EdgeInsets.all(32),
                       decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.04),
+                        color: Colors.white.withValues(alpha: 0.04),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: const Center(
@@ -381,7 +381,7 @@ class _SummaryBox extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: const Color(0xFF141C2E),
-          border: Border.all(color: color.withOpacity(0.2)),
+          border: Border.all(color: color.withValues(alpha: 0.2)),
           borderRadius: BorderRadius.circular(18),
         ),
         child: Column(
