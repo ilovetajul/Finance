@@ -19,7 +19,7 @@ jobs:
     # Needed only by the "Publish release APKs" step below (create/replace the
     # rolling `ci-latest` pre-release). Limited to this repository's token.
     permissions:
-      contents: write
+      contents: read
     defaults:
       run:
         shell: bash          # bash -eo pipefail, so `| tee` cannot hide a failure
@@ -767,26 +767,6 @@ jobs:
           path: apk-out/release/*.apk
           if-no-files-found: warn
           retention-days: 3
-
-      # Publishes the same APKs as a GitHub pre-release so they can be downloaded
-      # even when the artifact storage quota is full (release assets do not count
-      # against that quota). One rolling tag, `ci-latest`, replaced on every run;
-      # the title shows which commit the APKs were built from. Informational only:
-      # it cannot fail the job and is not part of the gate.
-      - name: Publish release APKs as pre-release (ci-latest)
-        id: publish_release
-        if: always() && hashFiles('apk-out/release/*.apk') != ''
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release delete ci-latest --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
-          gh release create ci-latest apk-out/release/*.apk \
-            --repo "$GITHUB_REPOSITORY" \
-            --prerelease \
-            --target "$GITHUB_SHA" \
-            --title "CI build #${GITHUB_RUN_NUMBER} (${GITHUB_SHA:0:7})" \
-            --notes "Automated CI build of commit ${GITHUB_SHA}. Not a store release."
 
       - name: Remove signing material
         if: always()
