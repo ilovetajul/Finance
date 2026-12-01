@@ -13,6 +13,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/app_log.dart';
+import '../../data/local/image_storage.dart';
 import '../../data/local/database_helper.dart';
 import '../../domain/models/debt_model.dart';
 import '../../domain/models/transaction.dart';
@@ -37,12 +38,28 @@ class DebtPersonNotifier extends StateNotifier<List<DebtPerson>> {
   }
 
   Future<void> addPerson(DebtPerson person) async {
-    await _db.insertPerson(person);
+    final imagePath = person.imagePath == null
+        ? null
+        : await ImageStorage.persist(person.imagePath!, folder: 'debt_people');
+    await _db.insertPerson(DebtPerson(
+      id: person.id,
+      name: person.name,
+      phone: person.phone,
+      imagePath: imagePath,
+    ));
     await reload();
   }
 
   Future<void> updatePerson(DebtPerson person) async {
-    await _db.updatePerson(person);
+    final imagePath = person.imagePath == null
+        ? null
+        : await ImageStorage.persist(person.imagePath!, folder: 'debt_people');
+    await _db.updatePerson(DebtPerson(
+      id: person.id,
+      name: person.name,
+      phone: person.phone,
+      imagePath: imagePath,
+    ));
     await reload();
   }
 
