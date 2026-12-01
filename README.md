@@ -14,15 +14,15 @@ A personal finance manager for Android, built with Flutter. It tracks daily inco
 | Local SQLite database (schema v3) with additive migration | Implemented | Integer-poisha columns added through v3 migration; legacy decimal backup format retained. |
 | Full backup / restore (local file) | Implemented | Versioned JSON, validation, emergency backup, atomic restore. |
 | PIN lock with background lock timeout | Implemented | Salted PBKDF2 hash in secure storage. See [Security](#security). |
-| Google Drive backup | Snapshot transport implemented | Append-only uploads, paginated listing and user-selected download have automated tests. Phase-2 integrated CI is running. External Google Cloud OAuth setup is still required. Snapshots are not automatically deleted. |
+| Google Drive backup | Snapshot transport implemented | Append-only uploads, paginated listing and user-selected download have automated tests. Phase-2 CI Run #40 passed. External Google Cloud OAuth setup is still required. Snapshots are not automatically deleted. |
 | PDF export screen | Code exists, **not reachable from the UI** | No screen currently navigates to it. See [Known Limitations](#known-limitations). |
-| Automated tests | CI verified for Phase 1 | Analyze, full test suite, Debug APK and Release APK passed in Run #32. Phase-2 Analyze and tests also passed; its APK build is running. Coverage has not been measured. |
-| Release signing | CI Release build verified | Phase-1 CI built a Release APK and verified the configured signing path. Package ID is still a development placeholder; Play App Signing and OAuth must be finalized. |
+| Automated tests | Phase 1 and Phase 2 CI verified | Run #32 (Phase 1) and Run #40 (Phase 2) passed Analyze, full test suite, Debug APK and Release APK. Phase 2 also passed size-analysis and split-per-ABI builds. Coverage has not been measured. |
+| Release signing | Release keystore configured in CI | Phase-2 Run #40 built and verified release APKs signed with the configured keystore. The new production package/OAuth registration and Play Console App Signing setup remain to be finalized. |
 | Phase-1 financial integrity patch | CI PASS | Integer-poisha storage/arithmetic, report/dashboard/date fixes and calculator safety changes passed Analyze, tests and APK builds in Run #32. |
-| GitHub Actions verification workflow | Active | Run #32 passed Phase 1. Phase-2 PR #5 is undergoing fresh verification. CI uses read-only repository permissions and no longer publishes rolling prereleases. |
-| APK size | Phase-1 CI measured | Universal Release APK: 8.5 MB in Run #32. Phase-2 size measurement is pending. |
+| GitHub Actions verification workflow | Active | Phase-1 Run #32 and Phase-2 Run #40 passed. CI uses read-only repository permissions and does not publish rolling prereleases. |
+| APK size | Phase-2 CI measured | Universal Release APK: 8.5 MB; ARM64 split APK: 8.5 MB in Run #40. |
 
-CI note: Phase-1 Run #32 passed Flutter analyze, the full test suite, Debug APK, Release APK, Gradle/Kotlin resolution and package-ID verification. Phase-2 PR #5 has passed Analyze and tests; its Android builds remain in progress. The Actions tab is the source of truth for current results.
+CI note: Phase-1 Run #32 and Phase-2 Run #40 both passed their required verification gates. Phase 2 also passed APK size analysis and split-per-ABI builds. The current package ID remains the pre-production placeholder until Phase 3. The Actions tab is the source of truth for current results.
 
 ### Phase-1 patch status
 
