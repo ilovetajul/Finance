@@ -2,7 +2,7 @@
 
 A personal finance manager for Android, built with Flutter. It tracks daily income and expenses, keeps a ledger of money you have lent or borrowed (দেনা-পাওনা), shows simple reports, and can back up and restore all of its data. The interface mixes Bengali and English labels and uses the ৳ (Taka) currency symbol.
 
-> Package ID: `com.example.financeflow` · App version: `1.0.0+1` · Database schema version: `3` · Backup format version: `2`
+> Package ID: `com.ilovetajul.financeflow` · App version: `1.0.0+1` · Database schema version: `3` · Backup format version: `2`
 
 ---
 
@@ -217,7 +217,7 @@ Only values found in the project files are listed.
 
 | Item | Value | Where |
 |---|---|---|
-| Application ID / namespace | `com.example.financeflow` | `android/app/build.gradle` |
+| Application ID / namespace | `com.ilovetajul.financeflow` | `android/app/build.gradle` |
 | App version | `1.0.0+1` | `pubspec.yaml` |
 | Flutter | `3.19.0` (stable) | CI workflow |
 | Dart SDK constraint | `>=3.2.0 <4.0.0` (Flutter 3.19.0 bundles Dart 3.3.x; CI prints the exact version) | `pubspec.yaml` |
@@ -247,12 +247,12 @@ What you must set up outside the repository:
 
 1. Enable the **Google Drive API** in your Google Cloud project.
 2. Configure the OAuth consent screen with the `drive.appdata` scope (in *Testing* status, add your account as a test user).
-3. Create an **Android-type OAuth client** for package `com.example.financeflow` and the SHA-1 fingerprint of the key that signs the APK you install.
+3. Create an **Android-type OAuth client** for package `com.ilovetajul.financeflow` and the SHA-1 fingerprint of the key that signs the APK you install.
 
 Things to know:
 
 * `android/app/google-services.json` is present but **not used**: no `google-services` plugin is applied and its `oauth_client` list is empty. Do not edit it to fix sign-in.
-* Unless the release-signing secrets are configured, CI builds are signed with the debug key of the GitHub runner. Sign-in worked on one CI-built APK whose signing SHA-1 was registered on the Android OAuth client. Whether the runner's debug key stays the same from one run to the next has **not been verified**; if it changes, the new SHA-1 has to be registered again, which is why a stable release keystore is recommended. Once a release keystore is used, **its SHA-1 must be registered on an Android OAuth client** for `com.example.financeflow` in Google Cloud (see `docs/RELEASE_SIGNING.md`). Note that an APK signed with a different key cannot be installed over an existing install; back up first.
+* Unless the release-signing secrets are configured, CI builds are signed with the debug key of the GitHub runner. Sign-in worked on one CI-built APK whose signing SHA-1 was registered on the Android OAuth client. Whether the runner's debug key stays the same from one run to the next has **not been verified**; if it changes, the new SHA-1 has to be registered again, which is why a stable release keystore is recommended. Once a release keystore is used, **its SHA-1 must be registered on an Android OAuth client** for `com.ilovetajul.financeflow` in Google Cloud (see `docs/RELEASE_SIGNING.md`). Note that an APK signed with a different key cannot be installed over an existing install; back up first.
 * If sign-in is not configured, local backup and restore still work.
 
 More detail: [`docs/GOOGLE_DRIVE_SETUP.md`](docs/GOOGLE_DRIVE_SETUP.md).
@@ -371,7 +371,7 @@ Required verification steps:
 6. Debug APK build
 7. Release APK build
 8. Gradle / Kotlin versions resolved: reads the running Gradle and JVM, the Android Gradle Plugin and Kotlin versions from Gradle output and the built APK, and compares them with 7.6.3 / 17 / 7.3.0 / 1.8.10. It fails if a version differs or cannot be determined.
-9. APK package ID: both debug and release APKs must be `com.example.financeflow`.
+9. APK package ID: both debug and release APKs must be `com.ilovetajul.financeflow`.
 
 Informational steps (not part of the pass/fail decision): a Kotlin/Gradle log scan; a preserved copy of the universal release APK; a release build with `--analyze-size` (arm64); a release build with `--split-per-abi`; and an **APK size report** written to the run summary.
 
