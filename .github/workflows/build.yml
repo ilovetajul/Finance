@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 env:
-  FLUTTER_VERSION: '3.19.0'
+  FLUTTER_VERSION: '3.50.1'
 
 jobs:
   verify:
@@ -159,7 +159,7 @@ jobs:
           python3 - <<'PY'
           import os, re, sys, glob, zipfile
 
-          EXPECT = {"gradle": "7.6.3", "java": "17", "agp": "7.3.0", "kotlin": "1.8.10"}
+          EXPECT = {"gradle": "9.3.1", "java": "17", "agp": "9.1.1", "kotlin": "2.2.10"}
 
           def read(p):
               try:
@@ -228,7 +228,7 @@ jobs:
           decl = re.findall(r'id "([^"]+)" version "([^"]+)"', read("android/settings.gradle"))
           info.append("declared in android/settings.gradle: " + "; ".join(f"{a}={b}" for a, b in decl))
 
-          lines = ["== VERSION CHECKS  (expected: Gradle 7.6.3 | Java 17 | AGP 7.3.0 | Kotlin 1.8.10) =="]
+          lines = ["== VERSION CHECKS  (expected: Gradle 9.3.1 | Java 17 | AGP 9.1.1 | Kotlin 2.2.10) =="]
           lines += [f"{st:4s}  {lb}: {dt}" for st, lb, dt in checks]
           lines += ["", "== INFO =="] + info
           lines += ["", "== GRADLE EXIT CODES =="] + read("logs/gradle/_exit-codes.txt").splitlines()
