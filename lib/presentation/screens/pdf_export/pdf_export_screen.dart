@@ -223,8 +223,12 @@ class _PdfExportScreenState extends ConsumerState<PdfExportScreen> {
   Widget build(BuildContext context) {
     final allTxs = ref.watch(transactionsProvider).maybeWhen(data: (t) => t, orElse: () => <Transaction>[]);
     final filtered = _getFiltered(allTxs);
-    final totalIncome = filtered.where((t) => t.type == TransactionType.income).fold(0.0, (s, t) => s + t.amount);
-    final totalExpense = filtered.where((t) => t.type == TransactionType.expense).fold(0.0, (s, t) => s + t.amount);
+    final totalIncome = Money.sum(filtered
+        .where((t) => t.type == TransactionType.income)
+        .map((t) => t.amount));
+    final totalExpense = Money.sum(filtered
+        .where((t) => t.type == TransactionType.expense)
+        .map((t) => t.amount));
 
     return Scaffold(
       backgroundColor: AppColors.bg,
