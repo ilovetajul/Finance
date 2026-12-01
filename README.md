@@ -11,31 +11,32 @@ A personal finance manager for Android, built with Flutter. It tracks daily inco
 | Area | Status | Notes |
 |---|---|---|
 | Core app (transactions, categories, debt ledger, reports, search, profile) | Implemented | See [Features](#features). |
-| Local SQLite database (schema v2) with migration | Implemented | See [Data architecture](#data-architecture). |
+| Local SQLite database (schema v3) with additive migration | Implemented | Integer-poisha columns added through v3 migration; legacy decimal backup format retained. |
 | Full backup / restore (local file) | Implemented | Versioned JSON, validation, emergency backup, atomic restore. |
 | PIN lock with background lock timeout | Implemented | Salted PBKDF2 hash in secure storage. See [Security](#security). |
-| Google Drive backup | Implemented and **manually verified** (before the Phase-1 patch) | Connecting the Google account, uploading a Drive backup and using the Drive backup were tested by hand on a CI-built APK. The Phase-1 patch did not modify this code, but it has **not been re-tested** since. No automated Drive tests exist. Needs external Google Cloud setup. See [Google Drive](#google-drive-backup). |
+| Google Drive backup | Snapshot transport implemented | Append-only uploads, paginated listing and user-selected download have automated tests. Phase-2 integrated CI is running. External Google Cloud OAuth setup is still required. Snapshots are not automatically deleted. |
 | PDF export screen | Code exists, **not reachable from the UI** | No screen currently navigates to it. See [Known Limitations](#known-limitations). |
-| Automated tests | **153 declared** test cases in 9 files | These are declarations in the source, **not executed or passed results**; the Phase-1 tests have never been run. Coverage has **not** been measured. See [Testing & CI](#testing--ci). |
-| Release signing | Supported via GitHub Secrets or `android/key.properties`; **not configured yet** | Without secrets the release APK is signed with the debug key. The real Gradle signing path has **not been verified by an actual build** yet. See [`docs/RELEASE_SIGNING.md`](docs/RELEASE_SIGNING.md). |
-| Phase-1 patch (debt-linked protection, Merge conflict refusal, fail-closed App Lock, release-signing support) | **Implemented in code, awaiting CI verification** | `flutter analyze`, `flutter test` and the Android build have **not been run** against it. See [Phase-1 patch status](#phase-1-patch-status). |
-| GitHub Actions verification workflow | Present | A **previous** CI run (before the Phase-1 patch) passed the required checks; the **current** repository has not been through CI. Results are not embedded in this README; see the Actions tab. |
-| APK size | Measured in a **previous** CI run | See [APK size](#apk-size). Not re-measured for the Phase-1 patch. |
+| Automated tests | CI verified for Phase 1 | Analyze, full test suite, Debug APK and Release APK passed in Run #32. Phase-2 Analyze and tests also passed; its APK build is running. Coverage has not been measured. |
+| Release signing | CI Release build verified | Phase-1 CI built a Release APK and verified the configured signing path. Package ID is still a development placeholder; Play App Signing and OAuth must be finalized. |
+| Phase-1 financial integrity patch | CI PASS | Integer-poisha storage/arithmetic, report/dashboard/date fixes and calculator safety changes passed Analyze, tests and APK builds in Run #32. |
+| GitHub Actions verification workflow | Active | Run #32 passed Phase 1. Phase-2 PR #5 is undergoing fresh verification. CI uses read-only repository permissions and no longer publishes rolling prereleases. |
+| APK size | Phase-1 CI measured | Universal Release APK: 8.5 MB in Run #32. Phase-2 size measurement is pending. |
 
-CI note: **previous CI verification passed before the Phase-1 patch.** The required checks that passed in that run were Flutter analyze, Flutter test, the debug APK build, the release APK build, the Gradle/Kotlin resolved-version check and the package-ID check. **The current Phase-1 changes require a new CI run;** the current repository must not be described as CI-verified. The Actions tab is the source of truth for results.
+CI note: Phase-1 Run #32 passed Flutter analyze, the full test suite, Debug APK, Release APK, Gradle/Kotlin resolution and package-ID verification. Phase-2 PR #5 has passed Analyze and tests; its Android builds remain in progress. The Actions tab is the source of truth for current results.
 
 ### Phase-1 patch status
 
-The current repository contains a Phase-1 safety patch that has been **written but not executed**: `flutter analyze` NOT RUN, `flutter test` NOT RUN, Android build NOT RUN, CI not yet run.
+The Phase-1 financial-integrity patch has passed CI Run #32. It adds integer-poisha storage and arithmetic, fixes monthly report and dashboard calculations, corrects week/date boundaries, and makes calculator division-by-zero return an error.
 
 | Change | What it does | Verification status |
 |---|---|---|
-| Debt-linked ledger protection | Ledger entries generated from a debt transaction (`sourceId` set) can no longer be edited or deleted through the normal transaction UI or provider. | Implemented; tests declared, not executed. |
-| Merge ID-conflict refusal | Merge compares an incoming record with an existing record of the same ID; same ID with materially different content throws `BackupConflictException` and aborts the whole merge without writing anything. Backup format and version unchanged. | Implemented; tests declared, not executed. |
-| App Lock fail-closed | If the lock settings cannot be read, the app does not assume the PIN is disabled: it stays locked and shows a retry-only "security unavailable" screen (it also retries when returning to the foreground). | Implemented; tests declared, not executed. |
-| Release signing support | `android/key.properties` or four environment variables / GitHub Secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`). None provided: falls back to debug signing. Only some provided: the build fails on purpose. No keystore is committed. | Implemented; **real Gradle path not yet verified by an actual build.** |
+| Debt-linked ledger protection | Debt-generated ledger entries remain read-only through the normal transaction UI/provider. | CI tests passed in Run #32. |
+| Merge ID-conflict refusal | Merge refuses same-ID records with materially different content before writing. | CI tests passed in Run #32. |
+| App Lock fail-closed | Unreadable lock settings keep the app locked and offer retry rather than silently disabling security. | CI tests passed in Run #32. |
+| Financial calculations | Monthly reports, dashboard balance, weekly date range and date-filter boundaries are corrected. | CI tests passed in Run #32. |
+| Integer-poisha storage | SQLite schema v3 adds integer amount columns while preserving decimal backup compatibility. | Migration tests passed in Run #32. |
 
-The Google Sign-In / Drive implementation was **not** modified by this patch.
+Phase 2 additionally introduces Drive snapshots and legacy-restore protection; see [Google Drive and local copies](#google-drive-and-local-copies).
 
 ---
 
@@ -45,7 +46,7 @@ All items below exist in the code. Navigation: the bottom bar has **Home**, **Ca
 
 | Feature | What it does |
 |---|---|
-| **Home (dashboard)** | Month selector; all-time balance (income − expense); income and expense for the selected month; "today" and "this week" figures; last-month summary; a দেনা-পাওনা card showing your **net** debt position; small stats (savings, number of transactions, categories); recent activity. Header buttons open Search and Profile. |
+| **Home (dashboard)** | Month selector; selected-month balance, income and expense; today and this-week figures; last-month summary; net দেনা-পাওনা card; small stats and recent activity. |
 | **Add transaction** | Income or expense, amount, category (only categories of the chosen type), date, optional note (defaults to the category name), and a built-in calculator sheet. |
 | **Edit / delete transaction** | Edit uses the same validation as Add. Deleting asks for confirmation. There is no undo. Entries that were generated from a debt transaction (`sourceId` set) are **read-only here**: opening one shows "এই লেনদেনটি দেনা-পাওনা থেকে তৈরি হয়েছে…" and swiping to delete is blocked; change them from the debt section. |
 | **Categories** | Separate income and expense tabs. Add, edit (long-press) and delete (with confirmation), with an emoji icon picker. A fresh install is seeded with 14 default categories (5 income, 9 expense). |
@@ -65,14 +66,14 @@ Other facts: dark theme only, portrait orientation only, state management with R
 
 ### SQLite database
 
-File `financeflow.db`, schema version **2**, foreign keys enabled (`PRAGMA foreign_keys = ON`) on every connection.
+File `financeflow.db`, schema version **3**, foreign keys enabled (`PRAGMA foreign_keys = ON`) on every connection.
 
 | Table | Columns | Notes |
 |---|---|---|
-| `transactions` | `id` (PK), `type` (`income`/`expense`), `category`, `amount` (REAL), `note`, `date` (TEXT), `icon`, `sourceId` | `sourceId` links a ledger entry to the debt transaction that created it; `NULL` for ordinary entries. |
+| `transactions` | `id` (PK), `type` (`income`/`expense`), `category`, `amount` (REAL compatibility), `amountPaise` (INTEGER), `note`, `date` (TEXT), `icon`, `sourceId` | `sourceId` links a ledger entry to the debt transaction that created it; `NULL` for ordinary entries. |
 | `categories` | `id` (PK), `name`, `icon`, `type`, `position` | Moved here from SharedPreferences in v2. |
 | `debt_persons` | `id` (PK), `name`, `phone`, `imagePath` | |
-| `debt_transactions` | `id` (PK), `personId` (FK → `debt_persons`, `ON DELETE CASCADE`), `amount` (REAL), `type` (`gave`/`received`), `date`, `note` | Balance for a person = sum(gave) − sum(received), computed from the rows. |
+| `debt_transactions` | `id` (PK), `personId` (FK → `debt_persons`, `ON DELETE CASCADE`), `amount` (REAL compatibility), `amountPaise` (INTEGER), `type` (`gave`/`received`), `date`, `note` | Balance for a person = sum(gave) − sum(received), computed from the rows. |
 | `app_meta` | `key` (PK), `value` | Migration flags and counters. |
 
 Indexes: `idx_tx_date`, `idx_tx_source`, `idx_debt_tx_person`.
@@ -98,7 +99,7 @@ Dates are stored as **local** ISO-8601 strings with no time-zone suffix (for exa
 | SharedPreferences | Profile name/phone/photo path, `pin_enabled` flag, lock timeout, wrong-PIN counters, last auto-backup date. |
 | Secure storage (Android Keystore-backed) | The PIN hash record. |
 
-Money is stored as SQLite `REAL` (floating point), not as integer minor units.
+Money calculations and new SQLite writes use integer poisha (`amountPaise`). The legacy decimal `amount` column remains for backward compatibility; v2 rows are backfilled during the v3 migration.
 
 ---
 
@@ -123,7 +124,7 @@ A single JSON file named like `FinanceFlow_Backup_2026-09-30_2015.json` (local t
 ```
 
 Included: all transactions, categories, debt persons, debt transactions, and the profile name and phone.
-**Not** included: the PIN, its hash, lock settings, the profile photo, and Google account data. A debt person's photo path is kept on restore only if that file exists on the restoring device.
+**Not** included: the PIN, its hash, lock settings, profile/debt-person photo files, and Google account data. Photo files are stored in app-private storage but are not yet included in backup archives. The JSON backup itself is currently unencrypted.
 
 ### Validation (before anything is changed)
 
@@ -142,7 +143,7 @@ Files written by earlier versions of the app (`{"version": 1|2, "transactions": 
 ### Google Drive and local copies
 
 * **Local backup** writes the file to app storage, tries to copy it to `Download/FinanceFlow/` (failure is ignored), and opens the system share sheet.
-* **Drive backup** creates a new uniquely named JSON snapshot in the hidden Drive app-data folder on every upload. Drive Restore lists snapshots and the old `financeflow_backup.json` for explicit selection. The automatic daily backup still requires silent Google sign-in and non-empty local data. No existing cloud file is updated or deleted.
+* **Drive backup** creates a new uniquely named JSON snapshot in the hidden Drive app-data folder on every upload. Drive Restore paginates the snapshot list and the legacy `financeflow_backup.json` for explicit selection. Automatic daily backup still requires silent Google sign-in and non-empty local data. No existing cloud file is overwritten. Snapshots are not automatically deleted and there is no user-facing remote-delete action yet.
 
 Limitations are listed in [Known Limitations](#known-limitations).
 
@@ -153,10 +154,13 @@ Limitations are listed in [Known Limitations](#known-limitations).
 ### How the PIN lock works
 
 * **PIN:** exactly 4 digits.
-* **Storage:** the PIN is never stored. A random 16-byte salt and a **PBKDF2-HMAC-SHA256** hash (10,000 iterations, 32 bytes) are saved as a small JSON record under the key `pin_hash_v1` in `flutter_secure_storage` (Android Keystore-backed). When a PIN is set, the record is read back and verified before the lock is enabled; if that fails, the lock is not enabled.
+* **Storage:** the PIN is never stored. A random 16-byte salt and a **PBKDF2-HMAC-SHA256** hash (120,000 iterations for newly set PINs, 32 bytes) are saved
 * **Verification:** constant-time comparison.
 * **Migration from the old version:** older versions stored the PIN in plain text in SharedPreferences (`app_pin`). At startup it is hashed, written to secure storage, read back and verified, and only then is the plain-text copy removed. If secure storage is unavailable, the old PIN keeps working and migration is retried later, so an update cannot lock you out.
 * **Wrong-PIN throttling:** after 5 wrong attempts there is a 30-second wait, doubling with each further wrong attempt up to 5 minutes. The counters are saved in SharedPreferences, so restarting the app does not reset them.
+* **Disable lock:** the current PIN must be verified before the app lock can be turned off.
+* **Android system backup:** disabled at the manifest level so the local financial database is not silently copied by Android Auto Backup. Use FinanceFlow's own backup feature instead.
+* **File sharing:** the custom FileProvider exposes only app-private files/cache, not filesystem root or shared storage.
 * **Missing or unreadable credential:** if the lock is on but no PIN data exists anywhere (for example after data was restored to a new phone), the lock is switched off with a notice so you are not locked out forever. If secure storage is only temporarily unreadable, you get a retry message and no bypass.
 * **Unreadable lock settings (fail closed):** if the lock settings themselves (PIN on/off, timeout) cannot be read, the app is **not** treated as "PIN disabled". It stays locked and shows "নিরাপত্তা সেটিং পড়া যাচ্ছে না" with a retry button (it also retries automatically when the app returns to the foreground). It opens only after the settings are read successfully; if a PIN is then enabled, the normal PIN screen follows. (Implemented in the Phase-1 patch; not yet executed by Flutter tests or CI.)
 
