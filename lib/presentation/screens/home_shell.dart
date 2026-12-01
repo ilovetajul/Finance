@@ -1,6 +1,6 @@
 // lib/presentation/screens/home_shell.dart
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/theme.dart';
 import 'dashboard/dashboard_screen.dart';
@@ -43,7 +43,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           color: const Color(0xFF0D1020),
-          border: Border(top: BorderSide(color: Colors.white.withOpacity(0.08))),
+          border: Border(top: BorderSide(color: Colors.white.withValues(alpha: 0.08))),
         ),
         child: SafeArea(
           child: SizedBox(
@@ -88,6 +88,6 @@ class _AddBtn extends StatelessWidget {
       width: 52, height: 52,
       decoration: BoxDecoration(
         gradient: AppColors.gradGold, shape: BoxShape.circle,
-        boxShadow: [BoxShadow(color: AppColors.gold.withOpacity(0.4), blurRadius: 12, offset: const Offset(0, 3))]),
+        boxShadow: [BoxShadow(color: AppColors.gold.withValues(alpha: 0.4), blurRadius: 12, offset: const Offset(0, 3))]),
       child: const Icon(Icons.add_rounded, color: Color(0xFF0A0E1A), size: 28)))));
 }
