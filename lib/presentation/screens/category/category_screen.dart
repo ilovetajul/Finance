@@ -582,7 +582,7 @@ class _CatList extends StatelessWidget {
           ])),
         ...cats.map((cat) {
           final catTxs = allTxs.where((t) => t.category == cat.name && t.type == cat.type).toList();
-          final total  = catTxs.fold<double>(0, (s, t) => s + t.amount);
+          final total  = Money.sum(catTxs.map((t) => t.amount));
           return GestureDetector(
             // ── Tap → Category detail screen ──────────────────────
             onTap: () => Navigator.push(context, MaterialPageRoute(
