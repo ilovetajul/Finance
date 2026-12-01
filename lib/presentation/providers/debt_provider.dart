@@ -13,6 +13,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/app_log.dart';
+import '../../core/money.dart';
 import '../../data/local/database_helper.dart';
 import '../../domain/models/debt_model.dart';
 import '../../domain/models/transaction.dart';
@@ -113,8 +114,8 @@ class DebtTransactionNotifier extends StateNotifier<List<DebtTransaction>> {
         ..sort((a, b) => b.date.compareTo(a.date));
 
   // Positive = person owes me, Negative = I owe person
-  double netForPerson(String personId) => forPerson(personId).fold(
-      0.0, (sum, t) => t.type == DebtType.gave ? sum + t.amount : sum - t.amount);
+  double netForPerson(String personId) => Money.sum(forPerson(personId).map(
+      (t) => t.type == DebtType.gave ? t.amount : -t.amount));
 }
 
 final debtTransactionsProvider =
@@ -124,20 +125,21 @@ final debtTransactionsProvider =
 // ── Helper: net balance per person ───────────────────────────
 final personNetProvider = Provider.family<double, String>((ref, personId) {
   final txs = ref.watch(debtTransactionsProvider);
-  return txs
+  return Money.sum(txs
       .where((t) => t.personId == personId)
-      .fold(0.0, (sum, t) => t.type == DebtType.gave ? sum + t.amount : sum - t.amount);
+      .map((t) => t.type == DebtType.gave ? t.amount : -t.amount));
 });
 
 /// Per-person net balances (personId → gave − received).
 final personNetsProvider = Provider<Map<String, double>>((ref) {
   final txs = ref.watch(debtTransactionsProvider);
-  final m = <String, double>{};
+  final minorUnits = <String, int>{};
   for (final t in txs) {
-    m[t.personId] =
-        (m[t.personId] ?? 0) + (t.type == DebtType.gave ? t.amount : -t.amount);
+    final signed = t.type == DebtType.gave ? t.amountPaise : -t.amountPaise;
+    minorUnits[t.personId] = (minorUnits[t.personId] ?? 0) + signed;
   }
-  return m;
+  return minorUnits.map((id, value) =>
+      MapEntry(id, Money.fromMinorUnits(value)));
 });
 
 /// Total receivable (পাওনা): sum of positive per-person balances.
@@ -145,17 +147,18 @@ final totalReceivableProvider = Provider<double>((ref) => ref
     .watch(personNetsProvider)
     .values
     .where((v) => v > 0)
-    .fold(0.0, (s, v) => s + v));
+    .letMoneySum());
 
 /// Total payable (দেনা): sum of negative per-person balances, as a positive number.
 final totalPayableProvider = Provider<double>((ref) => ref
     .watch(personNetsProvider)
     .values
     .where((v) => v < 0)
-    .fold(0.0, (s, v) => s - v));
+    .letMoneySum());
 
 // ── Net debt across all persons (kept name; positive = net owed to me) ──
 final totalOwedToMeProvider = Provider<double>((ref) {
   final txs = ref.watch(debtTransactionsProvider);
-  return txs.fold(0.0, (sum, t) => t.type == DebtType.gave ? sum + t.amount : sum - t.amount);
+  return Money.sum(txs.map(
+      (t) => t.type == DebtType.gave ? t.amount : -t.amount));
 });
