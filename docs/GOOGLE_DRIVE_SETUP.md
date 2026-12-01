@@ -18,17 +18,17 @@ GoogleSignIn(scopes: ['email', 'https://www.googleapis.com/auth/drive.appdata'])
   Each upload creates a new `financeflow_backup_<timestamp>_<uuid>.json` file
   in the hidden `appDataFolder`. The old `financeflow_backup.json` is still
   listed for restore. No file is automatically overwritten or deleted.
-* `google-services.json` is **not used**: no `com.google.gms.google-services`
-  plugin is applied, no Firebase package is a dependency, and the file's
-  `oauth_client` list is empty (it holds no sign-in client and no SHA-1).
-  Do not edit it to try to fix sign-in.
+* A Firebase/Google Services configuration file is **not used**: no
+  `com.google.gms.google-services` plugin is applied and no Firebase package is a
+  dependency. The stale placeholder `google-services.json` was removed in Phase 3.
+  Do not create or edit one to try to fix native Android sign-in.
 
 ## Package ID
 
 `com.ilovetajul.financeflow` – identical in `android/app/build.gradle` (namespace and
-applicationId), `MainActivity.kt` and `google-services.json`. The previous CI built
-with a generated ID (`com.example.temp_app`); if your OAuth client was ever created
-for that ID it must be replaced/added for `com.ilovetajul.financeflow`.
+applicationId) and `MainActivity.kt`. The previous placeholder package ID is no
+longer used. Any OAuth client registered for an earlier package must be replaced
+or supplemented with one for `com.ilovetajul.financeflow`.
 
 ## What you must configure in Google Cloud (I cannot do or check this)
 
@@ -51,13 +51,13 @@ keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey \
 
 ## Signing key and CI-built APKs
 
-By default `android/app/build.gradle` signs the release build with the **debug** key of the GitHub runner. Sign-in and
-Drive backup were verified manually on one CI-built APK whose signing SHA-1 had been registered on the Android OAuth
-client (before the Phase-1 patch; that patch did not modify the sign-in code and has not been re-tested). Whether the
-runner's debug key is identical from one run to the next has **not been verified**; if it changes, each new SHA-1 has to
-be registered again. Once a stable release keystore is configured (GitHub Secrets, see
-[`RELEASE_SIGNING.md`](RELEASE_SIGNING.md)), CI release APKs are signed with it. **Its SHA-1 must then be registered
-on an Android OAuth client for `com.ilovetajul.financeflow`** in Google Cloud (steps in `RELEASE_SIGNING.md`).
+GitHub Actions Run #40 confirmed that the configured release keystore was used and that the universal and ABI-split
+release APKs were signed by the same certificate. The release certificate SHA-1 is
+`E7:79:DD:AB:43:F1:4C:2D:6D:99:D2:09:E5:E0:4C:60:7F:8A:AC:67`. Register an Android OAuth
+client for package `com.ilovetajul.financeflow` with this SHA-1 in Google Cloud.
+If the release keystore changes, or Google Play App Signing is enabled, register
+the corresponding new certificate fingerprint as well. CI can verify the APK
+signature but cannot verify the external Google Cloud OAuth client.
 
 ## Symptoms when it is misconfigured
 
