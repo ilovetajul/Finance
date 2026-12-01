@@ -1,6 +1,6 @@
 // lib/presentation/screens/add_transaction/add_transaction_screen.dart
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/theme.dart';
 import '../../../core/app_log.dart';
@@ -123,13 +123,13 @@ class _AddState extends ConsumerState<AddTransactionScreen> {
             ])),
             GestureDetector(onTap: _openCalc,
               child: Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(color: AppColors.purple.withOpacity(0.15), borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.purple.withOpacity(0.3))),
+                decoration: BoxDecoration(color: AppColors.purple.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.purple.withValues(alpha: 0.3))),
                 child: const Row(children: [Text('🧮', style: TextStyle(fontSize: 16)), SizedBox(width: 6), Text('Calculator', style: TextStyle(color: AppColors.purple, fontSize: 12, fontWeight: FontWeight.w600))]))),
           ]),
           const SizedBox(height: 24),
           // Type toggle
           Container(padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(color: Colors.white.withOpacity(0.04), borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.white.withOpacity(0.06))),
+            decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.04), borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.white.withValues(alpha: 0.06))),
             child: Row(children: [TransactionType.income, TransactionType.expense].map((t) {
               final isSel = _type == t;
               return Expanded(child: GestureDetector(
@@ -146,7 +146,7 @@ class _AddState extends ConsumerState<AddTransactionScreen> {
           Container(padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
               gradient: const LinearGradient(colors: [Color(0xFF1A2440), Color(0xFF0D1428)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-              borderRadius: BorderRadius.circular(20), border: Border.all(color: _col.withOpacity(0.2))),
+              borderRadius: BorderRadius.circular(20), border: Border.all(color: _col.withValues(alpha: 0.2))),
             child: Column(children: [
               const Text('পরিমাণ লিখো', style: TextStyle(color: AppColors.textMuted, fontSize: 12, fontWeight: FontWeight.w600)),
               const SizedBox(height: 12),
@@ -168,7 +168,7 @@ class _AddState extends ConsumerState<AddTransactionScreen> {
           const SizedBox(height: 10),
           cats.isEmpty
               ? Container(padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(color: Colors.white.withOpacity(0.04), borderRadius: BorderRadius.circular(16)),
+                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.04), borderRadius: BorderRadius.circular(16)),
                   child: Center(child: Text('🏷️ Category ট্যাব থেকে যোগ করো', style: TextStyle(color: _col, fontSize: 13, fontWeight: FontWeight.w600))))
               : GridView.builder(
                   shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
@@ -178,8 +178,8 @@ class _AddState extends ConsumerState<AddTransactionScreen> {
                     final cat = cats[i]; final sel = _selectedCat?.id == cat.id;
                     return GestureDetector(onTap: () => setState(() => _selectedCat = cat),
                       child: AnimatedContainer(duration: const Duration(milliseconds: 200),
-                        decoration: BoxDecoration(color: sel ? _col.withOpacity(0.15) : Colors.white.withOpacity(0.04),
-                          border: Border.all(color: sel ? _col : Colors.white.withOpacity(0.07), width: 1.5), borderRadius: BorderRadius.circular(14)),
+                        decoration: BoxDecoration(color: sel ? _col.withValues(alpha: 0.15) : Colors.white.withValues(alpha: 0.04),
+                          border: Border.all(color: sel ? _col : Colors.white.withValues(alpha: 0.07), width: 1.5), borderRadius: BorderRadius.circular(14)),
                         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                           Text(cat.icon, style: const TextStyle(fontSize: 22)), const SizedBox(height: 4),
                           Text(cat.name, style: TextStyle(color: sel ? _col : AppColors.textMuted, fontSize: 10, fontWeight: FontWeight.w600),
@@ -192,9 +192,9 @@ class _AddState extends ConsumerState<AddTransactionScreen> {
           const SizedBox(height: 8),
           TextField(controller: _noteCtrl, style: const TextStyle(color: AppColors.textPrimary, fontSize: 14),
             decoration: InputDecoration(hintText: 'কীসের জন্য? (ঐচ্ছিক)', hintStyle: const TextStyle(color: AppColors.textDim, fontSize: 14),
-              filled: true, fillColor: Colors.white.withOpacity(0.04),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: Colors.white.withOpacity(0.07))),
-              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: Colors.white.withOpacity(0.07))),
+              filled: true, fillColor: Colors.white.withValues(alpha: 0.04),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.07))),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.07))),
               focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: AppColors.gold, width: 1.5)),
               contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14))),
           const SizedBox(height: 16),
@@ -208,15 +208,15 @@ class _AddState extends ConsumerState<AddTransactionScreen> {
               if (picked != null) setState(() => _date = picked);
             },
             child: Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              decoration: BoxDecoration(color: Colors.white.withOpacity(0.04), borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.white.withOpacity(0.07))),
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.04), borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.white.withValues(alpha: 0.07))),
               child: Row(children: [const Icon(Icons.calendar_today_rounded, color: AppColors.gold, size: 18), const SizedBox(width: 12),
                 Text('${_date.day}/${_date.month}/${_date.year}', style: const TextStyle(color: AppColors.textPrimary, fontSize: 14))]))),
           const SizedBox(height: 28),
           // Save
           GestureDetector(onTap: _saving ? null : _save,
             child: AnimatedContainer(duration: const Duration(milliseconds: 300), width: double.infinity, height: 56,
-              decoration: BoxDecoration(gradient: canSave ? AppColors.gradGold : null, color: canSave ? null : Colors.white.withOpacity(0.07), borderRadius: BorderRadius.circular(16),
-                boxShadow: canSave ? [BoxShadow(color: AppColors.gold.withOpacity(0.35), blurRadius: 20, offset: const Offset(0, 6))] : null),
+              decoration: BoxDecoration(gradient: canSave ? AppColors.gradGold : null, color: canSave ? null : Colors.white.withValues(alpha: 0.07), borderRadius: BorderRadius.circular(16),
+                boxShadow: canSave ? [BoxShadow(color: AppColors.gold.withValues(alpha: 0.35), blurRadius: 20, offset: const Offset(0, 6))] : null),
               alignment: Alignment.center,
               child: _saving ? const CircularProgressIndicator(color: Colors.white, strokeWidth: 2)
                   : Text(canSave ? 'Save Transaction ✓' : 'পরিমাণ ও Category দিন',
@@ -377,14 +377,14 @@ class _CalcState extends State<_CalcSheet> {
       decoration: const BoxDecoration(color: Color(0xFF0D1428), borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         const SizedBox(height: 12),
-        Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.white.withOpacity(0.2), borderRadius: BorderRadius.circular(2)))),
+        Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(2)))),
         const SizedBox(height: 8),
         Padding(padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
             const Text('🧮 Calculator', style: TextStyle(color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.w700, fontFamily: 'Syne')),
             GestureDetector(onTap: () => Navigator.pop(context),
               child: Container(padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(color: Colors.white.withOpacity(0.06), borderRadius: BorderRadius.circular(8)),
+                decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(8)),
                 child: const Icon(Icons.close_rounded, color: AppColors.textMuted, size: 18))),
           ])),
         // Expression history
@@ -394,7 +394,7 @@ class _CalcState extends State<_CalcSheet> {
         // Display box
         Padding(padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
           child: Container(width: double.infinity, padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(color: const Color(0xFF141C2E), borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.gold.withOpacity(0.2))),
+            decoration: BoxDecoration(color: const Color(0xFF141C2E), borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.gold.withValues(alpha: 0.2))),
             child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
               // Running total hint
               if (_acc != null && _op != null)
@@ -408,14 +408,14 @@ class _CalcState extends State<_CalcSheet> {
         Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
           child: Column(children: [
             Row(children: [
-              _btn('C', bg: AppColors.rose.withOpacity(0.2), fg: AppColors.rose),
-              _btn('⌫', bg: Colors.orange.withOpacity(0.2),  fg: Colors.orange),
+              _btn('C', bg: AppColors.rose.withValues(alpha: 0.2), fg: AppColors.rose),
+              _btn('⌫', bg: Colors.orange.withValues(alpha: 0.2),  fg: Colors.orange),
               _btn('%', fg: AppColors.gold),
-              _btn('÷', bg: AppColors.gold.withOpacity(0.2),  fg: AppColors.gold),
+              _btn('÷', bg: AppColors.gold.withValues(alpha: 0.2),  fg: AppColors.gold),
             ]),
-            Row(children: [_btn('7'), _btn('8'), _btn('9'), _btn('×', bg: AppColors.gold.withOpacity(0.2), fg: AppColors.gold)]),
-            Row(children: [_btn('4'), _btn('5'), _btn('6'), _btn('-', bg: AppColors.gold.withOpacity(0.2), fg: AppColors.gold)]),
-            Row(children: [_btn('1'), _btn('2'), _btn('3'), _btn('+', bg: AppColors.gold.withOpacity(0.2), fg: AppColors.gold)]),
+            Row(children: [_btn('7'), _btn('8'), _btn('9'), _btn('×', bg: AppColors.gold.withValues(alpha: 0.2), fg: AppColors.gold)]),
+            Row(children: [_btn('4'), _btn('5'), _btn('6'), _btn('-', bg: AppColors.gold.withValues(alpha: 0.2), fg: AppColors.gold)]),
+            Row(children: [_btn('1'), _btn('2'), _btn('3'), _btn('+', bg: AppColors.gold.withValues(alpha: 0.2), fg: AppColors.gold)]),
             Row(children: [
               _btn('0', flex: 2), _btn('.'),
               Expanded(child: Padding(padding: const EdgeInsets.all(4),
@@ -435,7 +435,7 @@ class _CalcState extends State<_CalcSheet> {
                   },
                   child: Container(height: 64,
                     decoration: BoxDecoration(gradient: AppColors.gradGold, borderRadius: BorderRadius.circular(16),
-                      boxShadow: [BoxShadow(color: AppColors.gold.withOpacity(0.4), blurRadius: 12, offset: const Offset(0, 3))]),
+                      boxShadow: [BoxShadow(color: AppColors.gold.withValues(alpha: 0.4), blurRadius: 12, offset: const Offset(0, 3))]),
                     alignment: Alignment.center,
                     child: const Text('✓ Use', style: TextStyle(color: Color(0xFF0A0E1A), fontSize: 16, fontWeight: FontWeight.w800, fontFamily: 'Syne')))))),
             ]),
