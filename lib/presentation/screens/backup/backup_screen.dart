@@ -252,10 +252,12 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
   // ── Local restore ─────────────────────────────────────────────
   Future<void> _localRestore() async {
     if (_busy) return;
-    final result = await FilePicker.pickFiles(
-      type: FileType.custom, allowedExtensions: ['json'], allowMultiple: false);
-    if (result == null || result.files.isEmpty) return;
-    final path = result.files.first.path;
+    final result = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: ['json'],
+    );
+    if (result == null) return;
+    final path = result.path;
     if (path == null) {
       setState(() => _msg = '❌ ফাইলটি পড়া যায়নি।');
       return;
