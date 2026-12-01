@@ -17,7 +17,8 @@
 //
 // Legacy files written by the old app ({"version":1|2,"transactions":[..],
 // "categories":[..]}) are detected and upgraded in memory. They contain no
-// debt data, so restoring one never touches the current debt records.
+// debt data. Replace is refused if current ledger entries reference debt;
+// Merge remains available and never overwrites existing rows.
 //
 // Not included on purpose: the PIN (secret), profile/person photo files
 // (device-local file paths), Google account/session data.
@@ -90,6 +91,12 @@ class Msg {
       'এই backup FinanceFlow-এর নতুন ভার্সনে তৈরি, তাই নিরাপদে restore করা যাবে না। অ্যাপ আপডেট করুন।';
   static const emergencyFailed =
       'Restore-এর আগে নিরাপত্তা backup তৈরি করা যায়নি, তাই restore বন্ধ করা হয়েছে। আপনার ডেটা অপরিবর্তিত আছে।';
+  static const legacyLinkedReplace =
+      'পুরোনো backup দিয়ে Replace All করা যাবে না: বর্তমান দেনা-পাওনার সঙ্গে সংযুক্ত লেনদেন আছে। '
+      'Merge ব্যবহার করুন অথবা দেনা-পাওনাসহ সম্পূর্ণ backup নির্বাচন করুন। আপনার ডেটা অপরিবর্তিত আছে।';
+  static const legacySourceId =
+      'পুরোনো backup-এ দেনা-পাওনার সংযুক্ত লেনদেন আছে, কিন্তু দেনা-পাওনার তথ্য নেই। '
+      'সম্পূর্ণ backup নির্বাচন করুন। আপনার ডেটা অপরিবর্তিত আছে।';
   static const restoreFailed =
       'Restore সম্পন্ন হয়নি। আপনার আগের ডেটা অপরিবর্তিত আছে।';
 }
@@ -294,6 +301,7 @@ class BackupService {
     final version = (v as int?) ?? 1;
     if (version > 2) throw BackupException(Msg.newer);
     final tx = _rows(root['transactions'], _cleanTxStrict);
+    _rejectLegacyLinks(tx);
     _checkUnique(tx, 'id');
     final hasCats = version >= 2 && root.containsKey('categories');
     final cats = hasCats ? _rows(root['categories'], _cleanCatStrict) : <Map<String, Object?>>[];
@@ -311,6 +319,12 @@ class BackupService {
       includesCategories: hasCats,
       includesDebt: false,
     );
+  }
+
+  static void _rejectLegacyLinks(List<Map<String, Object?>> rows) {
+    if (rows.any((row) => row['sourceId'] != null)) {
+      throw BackupException(Msg.legacySourceId);
+    }
   }
 
   // ═════════════════════════════ RESTORE ═══════════════════════════════
@@ -355,6 +369,8 @@ class BackupService {
   /// Validated restore: emergency backup first, then one atomic SQLite
   /// transaction. If anything fails the database is left exactly as it was.
   Future<RestoreReport> restore(ParsedBackup b, RestoreMode mode) async {
+    // Defense in depth: ParsedBackup is public, so callers can bypass parse().
+    if (!b.includesDebt) _rejectLegacyLinks(b.transactions);
     final emergencyPath = await createEmergencyBackup();
     final db = await _helper.database;
     try {
@@ -366,7 +382,7 @@ class BackupService {
       });
       await _applySettings(b, mode);
       return report;
-    } on BackupConflictException {
+    } on BackupException {
       rethrow; // already rolled back; keep the specific message
     } catch (e, st) {
       appLog('BackupService.restore', e, st);
@@ -377,6 +393,13 @@ class BackupService {
   }
 
   Future<RestoreReport> _replace(DatabaseExecutor txn, ParsedBackup b, String emergency) async {
+    // Check inside the same SQLite transaction, before any destructive write.
+    // Legacy files cannot reconstruct debt-linked ledger entries.
+    if (!b.includesDebt) {
+      final linked = await txn.query('transactions',
+          columns: ['id'], where: 'sourceId IS NOT NULL', limit: 1);
+      if (linked.isNotEmpty) throw BackupException(Msg.legacyLinkedReplace);
+    }
     // children first
     if (b.includesDebt) {
       await txn.delete('debt_transactions');
