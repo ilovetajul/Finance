@@ -1,5 +1,5 @@
 // lib/presentation/debt_linked_guard.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../domain/models/transaction.dart';
 import 'providers/transaction_provider.dart' show kDebtLinkedMessage;
 
