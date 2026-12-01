@@ -241,7 +241,9 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         if (!await dl.exists()) await dl.create(recursive: true);
         await File('${dl.path}/$fname').writeAsString(payload);
       } catch (e, st) { appLog('localBackup.downloadCopy', e, st); }
-      await Share.shareXFiles([XFile(file.path)], subject: 'FinanceFlow Backup');
+      await SharePlus.instance.share(
+        ShareParams(files: [XFile(file.path)], subject: 'FinanceFlow Backup'),
+      );
       setState(() { _busy = false; _msg = '✅ Local backup সফল!\n$fname'; });
     } catch (e, st) {
       appLog('localBackup', e, st);
