@@ -79,7 +79,10 @@ class DashboardScreen extends ConsumerWidget {
         ),
       );
     }
-    final allTxs = transactionsState.valueOrNull ?? <Transaction>[];
+    final allTxs = transactionsState.maybeWhen(
+      data: (transactions) => transactions,
+      orElse: () => <Transaction>[],
+    );
     final selectedMonth = ref.watch(selectedMonthProvider);
     final filtered = ref.watch(filteredTransactionsProvider);
     final balance = ref.watch(balanceProvider);
