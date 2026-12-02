@@ -75,7 +75,7 @@ class ReportsScreen extends ConsumerWidget {
                     style: TextStyle(
                       color: AppColors.textPrimary,
                       fontSize: 24, fontWeight: FontWeight.w800,
-                      fontFamily: 'Syne',
+                      fontFamily: 'NotoSansBengali',
                     )),
                   const Text('তোমার আর্থিক বিশ্লেষণ',
                     style: TextStyle(
@@ -132,7 +132,7 @@ class ReportsScreen extends ConsumerWidget {
                                 color: AppColors.gold,
                                 fontSize: 28,
                                 fontWeight: FontWeight.w800,
-                                fontFamily: 'Syne',
+                                fontFamily: 'NotoSansBengali',
                               ),
                             ),
                             Text(
@@ -169,7 +169,7 @@ class ReportsScreen extends ConsumerWidget {
                               color: AppColors.textPrimary,
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
-                              fontFamily: 'Syne',
+                              fontFamily: 'NotoSansBengali',
                             )),
                           const SizedBox(height: 20),
                           SizedBox(
@@ -266,7 +266,7 @@ class ReportsScreen extends ConsumerWidget {
                               color: AppColors.textPrimary,
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
-                              fontFamily: 'Syne',
+                              fontFamily: 'NotoSansBengali',
                             )),
                           const SizedBox(height: 16),
                           ...expByCategory.entries
@@ -301,7 +301,7 @@ class ReportsScreen extends ConsumerWidget {
                                           color: color,
                                           fontSize: 13,
                                           fontWeight: FontWeight.w700,
-                                          fontFamily: 'Syne',
+                                          fontFamily: 'NotoSansBengali',
                                         )),
                                       const SizedBox(width: 8),
                                       Text(
@@ -411,7 +411,7 @@ class _SummaryBox extends StatelessWidget {
             Text(value,
               style: TextStyle(
                 color: color, fontSize: 22,
-                fontWeight: FontWeight.w800, fontFamily: 'Syne',
+                fontWeight: FontWeight.w800, fontFamily: 'NotoSansBengali',
               )),
           ],
         ),
