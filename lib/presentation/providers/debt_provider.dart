@@ -46,6 +46,7 @@ class DebtPersonNotifier extends StateNotifier<List<DebtPerson>> {
 
   final Ref _ref;
   final Future<List<DebtPerson>> Function() _loadPersons;
+  final _db = DatabaseHelper.instance;
   int _loadGeneration = 0;
 
   Future<void> reload() async {

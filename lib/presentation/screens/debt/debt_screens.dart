@@ -896,6 +896,19 @@ class PersonLedgerScreen extends ConsumerWidget {
             ),
           ),
 
+          if (txs.isNotEmpty &&
+              debtLoadStatus == DebtLoadStatus.loading)
+            const LinearProgressIndicator(
+              minHeight: 2,
+              color: AppColors.gold,
+              backgroundColor: AppColors.surface,
+            ),
+          if (txs.isNotEmpty && debtLoadStatus == DebtLoadStatus.error)
+            _DebtRetryBanner(
+              message: 'লেনদেন আপডেট করা যায়নি। সর্বশেষ সংরক্ষিত তথ্য দেখানো হচ্ছে।',
+              onRetry: () =>
+                  ref.read(debtTransactionsProvider.notifier).reload(),
+            ),
           // ── Transaction list ───────────────────────────────────
           txs.isEmpty
               ? Expanded(
