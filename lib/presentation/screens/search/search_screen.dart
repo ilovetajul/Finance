@@ -101,7 +101,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         title: const Text('Search & History',
           style: TextStyle(
             color: AppColors.textPrimary,
-            fontFamily: 'Syne', fontWeight: FontWeight.w700, fontSize: 18)),
+            fontFamily: 'NotoSansBengali', fontWeight: FontWeight.w700, fontSize: 18)),
       ),
       body: Column(
         children: [
@@ -214,7 +214,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                           padding: EdgeInsets.all(16),
                           child: Text('Category বেছে নাও',
                             style: TextStyle(color: AppColors.textPrimary,
-                                fontFamily: 'Syne', fontWeight: FontWeight.w700))),
+                                fontFamily: 'NotoSansBengali', fontWeight: FontWeight.w700))),
                         ListTile(
                           title: const Text('সব Category',
                             style: TextStyle(color: AppColors.textPrimary)),
@@ -364,7 +364,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                   style: TextStyle(
                                     color: isIncome ? AppColors.teal : AppColors.rose,
                                     fontSize: 14, fontWeight: FontWeight.w700,
-                                    fontFamily: 'Syne')),
+                                    fontFamily: 'NotoSansBengali')),
                                 const Text('ধরতে রাখো = Edit',
                                   style: TextStyle(color: AppColors.textDim, fontSize: 9)),
                               ]),
