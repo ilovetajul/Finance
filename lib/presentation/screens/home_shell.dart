@@ -68,13 +68,39 @@ class _NavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final active = index == cur;
-    return Expanded(child: GestureDetector(
-      onTap: onTap, behavior: HitTestBehavior.opaque,
-      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Icon(icon, color: active ? AppColors.gold : AppColors.textDim, size: 24),
-        const SizedBox(height: 2),
-        Text(label, style: TextStyle(color: active ? AppColors.gold : AppColors.textDim, fontSize: 10, fontWeight: active ? FontWeight.w700 : FontWeight.w500)),
-      ])));
+    return Expanded(
+      child: Semantics(
+        label: label,
+        button: true,
+        selected: active,
+        child: GestureDetector(
+          onTap: onTap,
+          behavior: HitTestBehavior.opaque,
+          child: SizedBox.expand(
+            child: ExcludeSemantics(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon,
+                      color: active ? AppColors.gold : AppColors.textDim,
+                      size: 24),
+                  const SizedBox(height: 2),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      color: active ? AppColors.gold : AppColors.textDim,
+                      fontSize: 10,
+                      fontWeight:
+                          active ? FontWeight.w700 : FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -82,12 +108,40 @@ class _AddBtn extends StatelessWidget {
   final VoidCallback onTap;
   const _AddBtn({required this.onTap});
   @override
-  Widget build(BuildContext context) => Expanded(child: GestureDetector(
-    onTap: onTap,
-    child: Center(child: Container(
-      width: 52, height: 52,
-      decoration: BoxDecoration(
-        gradient: AppColors.gradGold, shape: BoxShape.circle,
-        boxShadow: [BoxShadow(color: AppColors.gold.withValues(alpha: 0.4), blurRadius: 12, offset: const Offset(0, 3))]),
-      child: const Icon(Icons.add_rounded, color: Color(0xFF0A0E1A), size: 28)))));
+  Widget build(BuildContext context) => Expanded(
+    child: Semantics(
+      label: 'Add transaction',
+      hint: 'Open the form to record income or expense',
+      button: true,
+      child: Tooltip(
+        message: 'Add transaction',
+        child: GestureDetector(
+          onTap: onTap,
+          behavior: HitTestBehavior.opaque,
+          child: Center(
+            child: Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                gradient: AppColors.gradGold,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.gold.withValues(alpha: 0.4),
+                    blurRadius: 12,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: const Icon(
+                Icons.add_rounded,
+                color: Color(0xFF0A0E1A),
+                size: 28,
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
