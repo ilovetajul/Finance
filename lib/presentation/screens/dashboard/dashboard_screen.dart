@@ -25,10 +25,61 @@ class DashboardScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final allTxs = ref.watch(transactionsProvider).maybeWhen(
-      data: (t) => t,
-      orElse: () => <Transaction>[],
-    );
+    final transactionsState = ref.watch(transactionsProvider);
+    if (!transactionsState.hasValue && transactionsState.isLoading) {
+      return const Scaffold(
+        backgroundColor: AppColors.bg,
+        body: SafeArea(
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircularProgressIndicator(color: AppColors.gold),
+                SizedBox(height: 12),
+                Text(
+                  'লেনদেন লোড হচ্ছে…',
+                  style: TextStyle(color: AppColors.textMuted),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    if (!transactionsState.hasValue && transactionsState.hasError) {
+      return Scaffold(
+        backgroundColor: AppColors.bg,
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.error_outline_rounded,
+                    color: AppColors.rose,
+                    size: 42,
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'লেনদেন লোড করা যায়নি।',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: AppColors.textPrimary),
+                  ),
+                  const SizedBox(height: 12),
+                  ElevatedButton(
+                    onPressed: () => ref.invalidate(transactionsProvider),
+                    child: const Text('আবার চেষ্টা করুন'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    final allTxs = transactionsState.valueOrNull ?? <Transaction>[];
     final selectedMonth = ref.watch(selectedMonthProvider);
     final filtered = ref.watch(filteredTransactionsProvider);
     final balance = ref.watch(balanceProvider);
