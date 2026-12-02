@@ -76,8 +76,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final allTxs = ref.watch(transactionsProvider).maybeWhen(
-      data: (t) => t,
+    final transactionsAsync = ref.watch(transactionsProvider);
+    final allTxs = transactionsAsync.maybeWhen(
+      data: (transactions) => transactions,
       orElse: () => <Transaction>[],
     );
     final categories = allTxs.map((t) => t.category).toSet().toList();
@@ -292,7 +293,37 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
           // ── Results ──
           Expanded(
-            child: filtered.isEmpty
+            child: transactionsAsync.when(
+              loading: () => const Center(
+                child: CircularProgressIndicator(color: AppColors.gold),
+              ),
+              error: (error, stackTrace) => Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.error_outline_rounded,
+                        color: AppColors.rose,
+                        size: 40,
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'লেনদেন লোড করা যায়নি।',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: AppColors.textPrimary),
+                      ),
+                      const SizedBox(height: 12),
+                      TextButton(
+                        onPressed: () => ref.invalidate(transactionsProvider),
+                        child: const Text('আবার চেষ্টা করুন'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              data: (_) => filtered.isEmpty
                 ? const Center(child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -373,6 +404,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                         ),
                       );
                     }),
+            ),
           ),
         ],
       ),
