@@ -14,6 +14,8 @@ import 'test_helpers.dart';
 /// Category provider that never touches the database (the widget tests below do
 /// not need real categories).
 class _NoDbCategories extends CategoryNotifier {
+  _NoDbCategories() : super(onLoadStatusChanged: (_) {});
+
   @override
   Future<void> load() async {}
 }
