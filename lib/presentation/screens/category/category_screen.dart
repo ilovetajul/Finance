@@ -333,7 +333,7 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen>
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: Row(children: [
         Text(cat.icon, style: const TextStyle(fontSize: 22)), const SizedBox(width: 10),
-        const Text('Delete করবে?', style: TextStyle(color: AppColors.textPrimary, fontFamily: 'Syne', fontWeight: FontWeight.w700)),
+        const Text('Delete করবে?', style: TextStyle(color: AppColors.textPrimary, fontFamily: 'NotoSansBengali', fontWeight: FontWeight.w700)),
       ]),
       content: Text('"${cat.name}" category মুছে যাবে। এই Category-তে এখন কোনো লেনদেন নেই, তাই কোনো লেনদেন বদলাবে না।',
           style: const TextStyle(color: AppColors.textMuted, fontSize: 13, height: 1.5)),
@@ -367,7 +367,7 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen>
     return showDialog<void>(context: context, builder: (dCtx) => AlertDialog(
       backgroundColor: const Color(0xFF141C2E),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      title: Text(title, style: const TextStyle(color: AppColors.textPrimary, fontFamily: 'Syne', fontWeight: FontWeight.w700)),
+      title: Text(title, style: const TextStyle(color: AppColors.textPrimary, fontFamily: 'NotoSansBengali', fontWeight: FontWeight.w700)),
       content: Text(message, style: const TextStyle(color: AppColors.textMuted, fontSize: 13, height: 1.5)),
       actions: [
         TextButton(onPressed: () => Navigator.pop(dCtx),
@@ -397,7 +397,7 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen>
         Padding(padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
           child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Categories', style: TextStyle(color: AppColors.textPrimary, fontSize: 24, fontWeight: FontWeight.w800, fontFamily: 'Syne')),
+              const Text('Categories', style: TextStyle(color: AppColors.textPrimary, fontSize: 24, fontWeight: FontWeight.w800, fontFamily: 'NotoSansBengali')),
               Text('${categories.length} টি · ধরে রাখো = Edit', style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
             ]),
             GestureDetector(
@@ -480,7 +480,7 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen>
       child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(2)))),
         const SizedBox(height: 20),
-        Text(title, style: const TextStyle(color: AppColors.textPrimary, fontSize: 18, fontWeight: FontWeight.w800, fontFamily: 'Syne')),
+        Text(title, style: const TextStyle(color: AppColors.textPrimary, fontSize: 18, fontWeight: FontWeight.w800, fontFamily: 'NotoSansBengali')),
         const SizedBox(height: 20),
         TextField(controller: ctrl, autofocus: true, style: const TextStyle(color: AppColors.textPrimary, fontSize: 15),
           decoration: InputDecoration(hintText: 'Category নাম লেখো', hintStyle: const TextStyle(color: AppColors.textDim, fontSize: 14),
@@ -499,7 +499,7 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen>
           child: Container(width: double.infinity, height: 52,
             decoration: BoxDecoration(gradient: grad, borderRadius: BorderRadius.circular(14)),
             alignment: Alignment.center,
-            child: const Text('Category যোগ করো', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800, fontFamily: 'Syne')))),
+            child: const Text('Category যোগ করো', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800, fontFamily: 'NotoSansBengali')))),
         const SizedBox(height: 8),
       ])));
   }
@@ -518,7 +518,7 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen>
         const SizedBox(height: 20),
         Row(children: [
           Text(selIcon, style: const TextStyle(fontSize: 24)), const SizedBox(width: 10),
-          const Text('Category Edit করো', style: TextStyle(color: AppColors.textPrimary, fontSize: 18, fontWeight: FontWeight.w800, fontFamily: 'Syne')),
+          const Text('Category Edit করো', style: TextStyle(color: AppColors.textPrimary, fontSize: 18, fontWeight: FontWeight.w800, fontFamily: 'NotoSansBengali')),
         ]),
         const SizedBox(height: 20),
         TextField(controller: ctrl, autofocus: true, style: const TextStyle(color: AppColors.textPrimary, fontSize: 15),
@@ -537,7 +537,7 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen>
         Row(children: [
           Expanded(child: GestureDetector(onTap: onSave,
             child: Container(height: 50, decoration: BoxDecoration(gradient: AppColors.gradGold, borderRadius: BorderRadius.circular(14)),
-              alignment: Alignment.center, child: const Text('সেভ করো', style: TextStyle(color: Color(0xFF0A0E1A), fontSize: 15, fontWeight: FontWeight.w800, fontFamily: 'Syne'))))),
+              alignment: Alignment.center, child: const Text('সেভ করো', style: TextStyle(color: Color(0xFF0A0E1A), fontSize: 15, fontWeight: FontWeight.w800, fontFamily: 'NotoSansBengali'))))),
           const SizedBox(width: 10),
           GestureDetector(onTap: onDelete,
             child: Container(height: 50, width: 50,
@@ -604,7 +604,7 @@ class _CatList extends StatelessWidget {
                 ])),
                 Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                   Text('৳${total.toStringAsFixed(0)}',
-                      style: TextStyle(color: catTxs.isEmpty ? AppColors.textDim : color, fontSize: 15, fontWeight: FontWeight.w800, fontFamily: 'Syne')),
+                      style: TextStyle(color: catTxs.isEmpty ? AppColors.textDim : color, fontSize: 15, fontWeight: FontWeight.w800, fontFamily: 'NotoSansBengali')),
                   const Text('মোট', style: TextStyle(color: AppColors.textDim, fontSize: 11)),
                 ]),
                 const SizedBox(width: 6),
@@ -642,7 +642,7 @@ class _CatDetailScreen extends ConsumerWidget {
           icon: const Icon(Icons.arrow_back_ios_rounded, color: AppColors.textPrimary)),
         title: Row(children: [
           Text(category.icon, style: const TextStyle(fontSize: 22)), const SizedBox(width: 8),
-          Text(category.name, style: const TextStyle(color: AppColors.textPrimary, fontFamily: 'Syne', fontWeight: FontWeight.w700, fontSize: 18)),
+          Text(category.name, style: const TextStyle(color: AppColors.textPrimary, fontFamily: 'NotoSansBengali', fontWeight: FontWeight.w700, fontSize: 18)),
         ])),
       body: Column(children: [
         Padding(padding: const EdgeInsets.all(20),
@@ -655,7 +655,7 @@ class _CatDetailScreen extends ConsumerWidget {
                 Text('মোট ${isIncome ? 'আয়' : 'খরচ'}', style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
                 const SizedBox(height: 4),
                 Text('৳${total.toStringAsFixed(0)}',
-                    style: TextStyle(color: color, fontSize: 28, fontWeight: FontWeight.w800, fontFamily: 'Syne')),
+                    style: TextStyle(color: color, fontSize: 28, fontWeight: FontWeight.w800, fontFamily: 'NotoSansBengali')),
                 Text('${liveTxs.length} টি লেনদেন', style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
               ]),
               Text(category.icon, style: const TextStyle(fontSize: 48)),
@@ -678,7 +678,7 @@ class _CatDetailScreen extends ConsumerWidget {
                       builder: (dCtx) => AlertDialog(
                         backgroundColor: const Color(0xFF141C2E),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                        title: const Text('Delete করবে?', style: TextStyle(color: AppColors.textPrimary, fontFamily: 'Syne', fontWeight: FontWeight.w700)),
+                        title: const Text('Delete করবে?', style: TextStyle(color: AppColors.textPrimary, fontFamily: 'NotoSansBengali', fontWeight: FontWeight.w700)),
                         content: Text('"${tx.note}" — ৳${tx.amount.toStringAsFixed(0)}', style: const TextStyle(color: AppColors.textMuted, fontSize: 13)),
                         actions: [
                           TextButton(onPressed: () => Navigator.pop(dCtx, false), child: const Text('না', style: TextStyle(color: AppColors.textMuted, fontSize: 15))),
@@ -700,7 +700,7 @@ class _CatDetailScreen extends ConsumerWidget {
                           Text('${tx.date.day}/${tx.date.month}/${tx.date.year}', style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
                         ])),
                         Text('${isIncome ? '+' : '-'}৳${tx.amount.toStringAsFixed(0)}',
-                            style: TextStyle(color: color, fontSize: 14, fontWeight: FontWeight.w700, fontFamily: 'Syne')),
+                            style: TextStyle(color: color, fontSize: 14, fontWeight: FontWeight.w700, fontFamily: 'NotoSansBengali')),
                       ])));
                 })),
       ]),
