@@ -40,13 +40,17 @@ final categoryLoadStatusProvider = StateProvider<CategoryLoadStatus>(
 );
 
 class CategoryNotifier extends StateNotifier<List<AppCategory>> {
-  CategoryNotifier({required void Function(CategoryLoadStatus) onLoadStatusChanged})
-      : _onLoadStatusChanged = onLoadStatusChanged,
+  CategoryNotifier({
+    required void Function(CategoryLoadStatus) onLoadStatusChanged,
+    Future<List<Map<String, Object?>>> Function()? loadRows,
+  })  : _onLoadStatusChanged = onLoadStatusChanged,
+        _loadRows = loadRows ?? DatabaseHelper.instance.getCategoryRows,
         super([]) {
     load();
   }
 
   final void Function(CategoryLoadStatus) _onLoadStatusChanged;
+  final Future<List<Map<String, Object?>>> Function() _loadRows;
   final _db = DatabaseHelper.instance;
   int _loadGeneration = 0;
 
@@ -55,7 +59,7 @@ class CategoryNotifier extends StateNotifier<List<AppCategory>> {
     final generation = ++_loadGeneration;
     _onLoadStatusChanged(CategoryLoadStatus.loading);
     try {
-      final rows = await _db.getCategoryRows();
+      final rows = await _loadRows();
       if (!mounted || generation != _loadGeneration) return;
       state = rows.map(AppCategory.fromJson).toList();
       _onLoadStatusChanged(CategoryLoadStatus.loaded);
