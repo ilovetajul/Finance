@@ -28,7 +28,7 @@ void main() {
   test('category load exposes an error instead of appearing empty', () async {
     final helper = await openTestDb();
     final database = await helper.database;
-    await database.close();
+    await database.execute('DROP TABLE categories');
 
     final container = ProviderContainer();
     addTearDown(container.dispose);
