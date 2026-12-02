@@ -22,18 +22,47 @@ import 'transaction_provider.dart';
 
 /// Category name used for ledger entries generated from debt transactions.
 const String kDebtLedgerCategory = 'দেনা-পাওনা';
+ 
+enum DebtLoadStatus { loading, loaded, error }
+
+final debtPersonsLoadStatusProvider = StateProvider<DebtLoadStatus>(
+  (ref) => DebtLoadStatus.loading,
+);
+
+final debtTransactionsLoadStatusProvider = StateProvider<DebtLoadStatus>(
+  (ref) => DebtLoadStatus.loading,
+);
+
 
 // ── Persons provider ─────────────────────────────────────────
 class DebtPersonNotifier extends StateNotifier<List<DebtPerson>> {
-  DebtPersonNotifier(this._ref) : super([]) { reload(); }
+  DebtPersonNotifier(
+    this._ref, {
+    Future<List<DebtPerson>> Function()? loadPersons,
+  })  : _loadPersons = loadPersons ?? DatabaseHelper.instance.getAllPersons,
+        super([]) {
+    reload();
+  }
 
   final Ref _ref;
-  final _db = DatabaseHelper.instance;
+  final Future<List<DebtPerson>> Function() _loadPersons;
+  int _loadGeneration = 0;
 
   Future<void> reload() async {
+    if (!mounted) return;
+    final generation = ++_loadGeneration;
+    _ref.read(debtPersonsLoadStatusProvider.notifier).state =
+        DebtLoadStatus.loading;
     try {
-      state = await _db.getAllPersons();
+      final persons = await _loadPersons();
+      if (!mounted || generation != _loadGeneration) return;
+      state = persons;
+      _ref.read(debtPersonsLoadStatusProvider.notifier).state =
+          DebtLoadStatus.loaded;
     } catch (e, st) {
+      if (!mounted || generation != _loadGeneration) return;
+      _ref.read(debtPersonsLoadStatusProvider.notifier).state =
+          DebtLoadStatus.error;
       appLog('DebtPersonNotifier.reload', e, st);
     }
   }
@@ -84,15 +113,35 @@ final debtPersonsProvider =
 
 // ── Debt transactions provider ───────────────────────────────
 class DebtTransactionNotifier extends StateNotifier<List<DebtTransaction>> {
-  DebtTransactionNotifier(this._ref) : super([]) { reload(); }
+  DebtTransactionNotifier(
+    this._ref, {
+    Future<List<DebtTransaction>> Function()? loadTransactions,
+  })  : _loadTransactions =
+            loadTransactions ?? DatabaseHelper.instance.getAllDebtTransactions,
+        super([]) {
+    reload();
+  }
 
   final Ref _ref;
+  final Future<List<DebtTransaction>> Function() _loadTransactions;
   final _db = DatabaseHelper.instance;
+  int _loadGeneration = 0;
 
   Future<void> reload() async {
+    if (!mounted) return;
+    final generation = ++_loadGeneration;
+    _ref.read(debtTransactionsLoadStatusProvider.notifier).state =
+        DebtLoadStatus.loading;
     try {
-      state = await _db.getAllDebtTransactions();
+      final transactions = await _loadTransactions();
+      if (!mounted || generation != _loadGeneration) return;
+      state = transactions;
+      _ref.read(debtTransactionsLoadStatusProvider.notifier).state =
+          DebtLoadStatus.loaded;
     } catch (e, st) {
+      if (!mounted || generation != _loadGeneration) return;
+      _ref.read(debtTransactionsLoadStatusProvider.notifier).state =
+          DebtLoadStatus.error;
       appLog('DebtTransactionNotifier.reload', e, st);
     }
   }

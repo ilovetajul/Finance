@@ -812,6 +812,28 @@ jobs:
             --title "Phase 3 verification build #${GITHUB_RUN_NUMBER} (${GITHUB_SHA:0:7})" \
             --notes "Testing build from the Phase 3 CI verification branch. Not a Play Store release."
 
+      # Publish a separate Phase 4 test build. This uses GitHub Release assets,
+      # not Actions artifact storage, so testers can still download the APK if the
+      # Actions artifact quota is full. It never replaces the production-facing ci-latest.
+      - name: Publish Phase 4 test APKs (ci-phase4-test)
+        id: publish_phase4_test
+        if: always() && github.ref == 'refs/heads/work/phase-4-ui-ux' && github.event_name != 'pull_request' && hashFiles('apk-out/release/*.apk') != ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          assets=(apk-out/release/*.apk)
+          if [ -f build/app/outputs/bundle/release/app-release.aab ]; then
+            assets+=(build/app/outputs/bundle/release/app-release.aab)
+          fi
+          gh release delete ci-phase4-test --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
+          gh release create ci-phase4-test "${assets[@]}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "Phase 4 test build #${GITHUB_RUN_NUMBER} (${GITHUB_SHA:0:7})" \
+            --notes "Automated Phase 4 UI/UX regression test build. Not a production or Play Store release."
+
       # GitHub Actions artifact storage is currently over quota. Publish the
       # tested APKs as the existing rolling ci-latest pre-release on main instead;
       # this uses repository release assets, not Actions artifact storage.
