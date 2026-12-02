@@ -105,7 +105,8 @@ class _AddState extends ConsumerState<AddTransactionScreen> {
   @override
   Widget build(BuildContext context) {
     final allCats = ref.watch(categoriesProvider);
-    final cats    = allCats.where((c) => c.type == _type).toList();
+    final categoryLoadStatus = ref.watch(categoryLoadStatusProvider);
+    final cats = allCats.where((c) => c.type == _type).toList();
     final canSave = _amountCtrl.text.isNotEmpty && _selectedCat != null;
 
     return Scaffold(
@@ -166,11 +167,77 @@ class _AddState extends ConsumerState<AddTransactionScreen> {
           // Category
           const Text('Category বেছে নাও', style: TextStyle(color: AppColors.textMuted, fontSize: 12, fontWeight: FontWeight.w600)),
           const SizedBox(height: 10),
-          cats.isEmpty
-              ? Container(padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.04), borderRadius: BorderRadius.circular(16)),
-                  child: Center(child: Text('🏷️ Category ট্যাব থেকে যোগ করো', style: TextStyle(color: _col, fontSize: 13, fontWeight: FontWeight.w600))))
-              : GridView.builder(
+          cats.isEmpty &&
+                  categoryLoadStatus == CategoryLoadStatus.loading
+              ? Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.04),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          color: AppColors.gold,
+                          strokeWidth: 2,
+                        ),
+                      ),
+                      SizedBox(width: 12),
+                      Text(
+                        'Category লোড হচ্ছে…',
+                        style: TextStyle(color: AppColors.textMuted),
+                      ),
+                    ],
+                  ),
+                )
+              : cats.isEmpty &&
+                      categoryLoadStatus == CategoryLoadStatus.error
+                  ? Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: AppColors.rose.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: AppColors.rose.withValues(alpha: 0.2),
+                        ),
+                      ),
+                      child: Column(
+                        children: [
+                          const Text(
+                            'Category লোড করা যায়নি।',
+                            style: TextStyle(color: AppColors.textPrimary),
+                          ),
+                          TextButton(
+                            onPressed: () =>
+                                ref.read(categoriesProvider.notifier).load(),
+                            child: const Text('আবার চেষ্টা করুন'),
+                          ),
+                        ],
+                      ),
+                    )
+                  : cats.isEmpty
+                      ? Container(
+                          padding: const EdgeInsets.all(20),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.04),
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Center(
+                            child: Text(
+                              '🏷️ Category ট্যাব থেকে যোগ করো',
+                              style: TextStyle(
+                                color: _col,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        )
+                      : GridView.builder(
                   shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 4, mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 0.9),
                   itemCount: cats.length,
