@@ -17,6 +17,7 @@ concurrency:
   cancel-in-progress: true
 
 # Phase 4 branch pushes run the same full verification and build gates as PRs.
+# Responsive and accessibility changes are gated by analyze plus the full widget/unit suite.
 env:
   FLUTTER_VERSION: '3.50.1'
 
