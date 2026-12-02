@@ -10,6 +10,12 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Keep only the latest verification for a branch; rapid fix commits should not
+# consume multiple hosted runners building stale snapshots.
+concurrency:
+  group: finance-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   FLUTTER_VERSION: '3.50.1'
 
