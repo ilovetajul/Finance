@@ -121,10 +121,28 @@ jobs:
         run: |
           flutter test --reporter expanded --file-reporter json:logs/04-test-results.json 2>&1 | tee logs/04-test-output.txt
 
-      - name: Build debug APK
+      - name: Build debug APK (retry transient native-asset download failures)
         id: apk_debug
         continue-on-error: true
-        run: flutter build apk --debug 2>&1 | tee logs/05-build-debug.txt
+        run: |
+          # GitHub-hosted runners can occasionally receive an expired signed
+          # download URL (for example sqlite3 native assets: HTTP 618 jwt:expired).
+          # Retry transient download failures; persistent build errors still fail.
+          set +e
+          rc=1
+          for attempt in 1 2 3; do
+            echo "Debug APK build attempt $attempt/3" | tee -a logs/05-build-debug.txt
+            flutter build apk --debug 2>&1 | tee -a logs/05-build-debug.txt
+            rc=${PIPESTATUS[0]}
+            if [ "$rc" -eq 0 ]; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Attempt $attempt failed (exit $rc); retrying after a short delay." | tee -a logs/05-build-debug.txt
+              sleep $((attempt * 10))
+            fi
+          done
+          exit "$rc"
 
       - name: Build release APK
         id: apk_release
@@ -186,7 +204,9 @@ jobs:
               "gradle-wrapper.properties": {wm.group(1)} if wm else set(),
           })
 
-          jm = re.search(r"^JVM:\s+(\d+)", gv, re.M)
+          # Gradle 9 prints "Launcher JVM" and "Daemon JVM", not "JVM".
+          # Read the actual Java major version from either runtime line.
+          jm = re.search(r"^(?:Daemon|Launcher) JVM:\\s+(?:.*[/ ])?(\\d+)(?:[.\\s]|$)", gv, re.M)
           decide("Java (Gradle JVM)", EXPECT["java"], {
               "./gradlew --version": {jm.group(1)} if jm else set(),
           })
@@ -207,21 +227,19 @@ jobs:
               "settings.gradle plugin declaration": set(declared_agp),
           })
 
-          declared_kotlin = re.findall(r'id\s+"org\.jetbrains\.kotlin\.android"\s+version\s+"([^"]+)"', settings)
-          kgp_cache = versions(os.path.expanduser("~/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-gradle-plugin"))
-          compiler_cache = versions(os.path.expanduser("~/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-compiler-embeddable"))
+          # settings.gradle is the source of truth for the app's Kotlin Gradle Plugin.
+          # The Gradle cache contains historical versions from unrelated plugins/builds;
+          # Gradle's embedded Kotlin is also independent of the app's KGP.
+          declared_kotlin = re.findall(r'id\\s+"org\\.jetbrains\\.kotlin\\.android"\\s+version\\s+"([^"]+)"', settings)
           decide("Kotlin Gradle Plugin", EXPECT["kotlin"], {
               "settings.gradle plugin declaration": set(declared_kotlin),
-              "resolved Gradle module cache": kgp_cache,
-          })
-          decide("Kotlin compiler", EXPECT["kotlin"], {
-              "resolved compiler module cache": compiler_cache,
           })
 
-          lines = ["== VERSION CHECKS (expected: Gradle 9.3.1 | Java 17 | AGP 9.1.1 | Kotlin 2.2.10) =="]
+          lines = ["== VERSION CHECKS (expected: Gradle 9.3.1 | Java 17 | AGP 9.1.1 | Kotlin Gradle Plugin 2.2.10) =="]
           lines += [f"{status:4s}  {name}: {detail}" for status, name, detail in checks]
           lines += ["", "== GRADLE OUTPUT ==", gv.rstrip() or "(empty)"]
-          lines += ["", "== KOTLIN MODULE CACHE ==", "KGP: " + ", ".join(sorted(kgp_cache)), "Compiler: " + ", ".join(sorted(compiler_cache))]
+          lines += ["", "== PROJECT KOTLIN PLUGIN ==", "settings.gradle declaration: " + (", ".join(declared_kotlin) or "(not found)")]
+          lines += ["Gradle embedded Kotlin is informational only; it is not the app's Kotlin Gradle Plugin version."]
           lines += ["", "== APK METADATA ==", "AGP versions: " + ", ".join(sorted(apk_agp))]
           out = "\n".join(lines) + "\n"
           open("logs/07-gradle-info.txt", "w", encoding="utf-8").write(out)
