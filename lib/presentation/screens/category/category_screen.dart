@@ -33,16 +33,35 @@ class AppCategory {
 // ── Provider (backed by SQLite `categories` table) ─────────────────
 // Default categories are seeded once by MigrationService on first launch of
 // schema v2 (see lib/domain/default_categories.dart).
-class CategoryNotifier extends StateNotifier<List<AppCategory>> {
-  CategoryNotifier() : super([]) { load(); }
+enum CategoryLoadStatus { loading, loaded, error }
 
+final categoryLoadStatusProvider = StateProvider<CategoryLoadStatus>(
+  (ref) => CategoryLoadStatus.loading,
+);
+
+class CategoryNotifier extends StateNotifier<List<AppCategory>> {
+  CategoryNotifier({required void Function(CategoryLoadStatus) onLoadStatusChanged})
+      : _onLoadStatusChanged = onLoadStatusChanged,
+        super([]) {
+    load();
+  }
+
+  final void Function(CategoryLoadStatus) _onLoadStatusChanged;
   final _db = DatabaseHelper.instance;
+  int _loadGeneration = 0;
 
   Future<void> load() async {
+    if (!mounted) return;
+    final generation = ++_loadGeneration;
+    _onLoadStatusChanged(CategoryLoadStatus.loading);
     try {
       final rows = await _db.getCategoryRows();
+      if (!mounted || generation != _loadGeneration) return;
       state = rows.map(AppCategory.fromJson).toList();
+      _onLoadStatusChanged(CategoryLoadStatus.loaded);
     } catch (e, st) {
+      if (!mounted || generation != _loadGeneration) return;
+      _onLoadStatusChanged(CategoryLoadStatus.error);
       appLog('CategoryNotifier.load', e, st);
     }
   }
@@ -197,7 +216,12 @@ String _refusalMessage(
 
 final categoriesProvider =
     StateNotifierProvider<CategoryNotifier, List<AppCategory>>(
-        (ref) => CategoryNotifier());
+  (ref) => CategoryNotifier(
+    onLoadStatusChanged: (status) {
+      ref.read(categoryLoadStatusProvider.notifier).state = status;
+    },
+  ),
+);
 
 // ── Icons ──────────────────────────────────────────────────────────
 const _icons = [
@@ -385,6 +409,7 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen>
   @override
   Widget build(BuildContext context) {
     final categories = ref.watch(categoriesProvider);
+    final categoryLoadStatus = ref.watch(categoryLoadStatusProvider);
     final allTxs = ref.watch(transactionsProvider).maybeWhen(data: (t) => t, orElse: () => <Transaction>[]);
     final incCats = categories.where((c) => c.type == TransactionType.income).toList();
     final expCats = categories.where((c) => c.type == TransactionType.expense).toList();
@@ -441,12 +466,68 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen>
               ])),
         ),
         const SizedBox(height: 8),
-        Expanded(child: TabBarView(controller: _tab, children: [
-          _CatList(cats: incCats, allTxs: allTxs, color: AppColors.teal,
-              onAdd: () => _showAdd(TransactionType.income), onEdit: _showEdit),
-          _CatList(cats: expCats, allTxs: allTxs, color: AppColors.rose,
-              onAdd: () => _showAdd(TransactionType.expense), onEdit: _showEdit),
-        ])),
+        Expanded(
+          child: categories.isEmpty &&
+                  categoryLoadStatus == CategoryLoadStatus.loading
+              ? const Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CircularProgressIndicator(color: AppColors.gold),
+                      SizedBox(height: 12),
+                      Text(
+                        'Category লোড হচ্ছে…',
+                        style: TextStyle(color: AppColors.textMuted),
+                      ),
+                    ],
+                  ),
+                )
+              : categories.isEmpty &&
+                      categoryLoadStatus == CategoryLoadStatus.error
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.error_outline_rounded,
+                              color: AppColors.rose,
+                              size: 40,
+                            ),
+                            const SizedBox(height: 12),
+                            const Text(
+                              'Category লোড করা যায়নি।',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: AppColors.textPrimary),
+                            ),
+                            const SizedBox(height: 12),
+                            TextButton(
+                              onPressed: () =>
+                                  ref.read(categoriesProvider.notifier).load(),
+                              child: const Text('আবার চেষ্টা করুন'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : TabBarView(controller: _tab, children: [
+                      _CatList(
+                        cats: incCats,
+                        allTxs: allTxs,
+                        color: AppColors.teal,
+                        onAdd: () => _showAdd(TransactionType.income),
+                        onEdit: _showEdit,
+                      ),
+                      _CatList(
+                        cats: expCats,
+                        allTxs: allTxs,
+                        color: AppColors.rose,
+                        onAdd: () => _showAdd(TransactionType.expense),
+                        onEdit: _showEdit,
+                      ),
+                    ]),
+        ),
       ])),
     );
   }
