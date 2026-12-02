@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/domain/models/debt_model.dart';
+import 'package:financeflow/domain/models/debt_model.dart';
 import '../lib/presentation/providers/debt_provider.dart';
 import 'test_helpers.dart';
 
