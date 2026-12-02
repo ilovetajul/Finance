@@ -57,6 +57,10 @@ void main() {
       expect(raw, isNot(contains('4821')));
     });
 
+    test('new PINs use the stronger default work factor', () {
+      expect(PinService.defaultIterations, 120000);
+    });
+
     test('two PINs / same PIN twice get different salts and hashes', () async {
       await svc.setPin('1234');
       final a = store.data[PinService.secretKey];
@@ -96,14 +100,24 @@ void main() {
       expect(await svc.loadTimeout(), LockTimeout.minute1);
 
       await svc.saveTimeout(LockTimeout.minutes5);
-      await svc.disable();
+      await svc.disable(currentPin: '1234');
       await svc.setPin('1234');
       expect(await svc.loadTimeout(), LockTimeout.minutes5);
     });
 
+    test('wrong current PIN cannot disable the lock', () async {
+      await svc.setPin('1234');
+      await expectLater(
+        svc.disable(currentPin: '0000'),
+        throwsA(isA<PinException>()),
+      );
+      expect(await svc.isEnabled(), true);
+      expect(store.data.containsKey(PinService.secretKey), true);
+    });
+
     test('disable removes the hash and turns the flag off', () async {
       await svc.setPin('1234');
-      await svc.disable();
+      await svc.disable(currentPin: '1234');
       expect(await svc.isEnabled(), false);
       expect(store.data, isEmpty);
     });
