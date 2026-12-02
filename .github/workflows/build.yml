@@ -16,6 +16,7 @@ concurrency:
   group: finance-ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Phase 4 branch pushes run the same full verification and build gates as PRs.
 env:
   FLUTTER_VERSION: '3.50.1'
 
