@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/data/local/database_helper.dart';
 import '../lib/domain/models/debt_model.dart';
 import '../lib/presentation/providers/debt_provider.dart';
 import 'test_helpers.dart';
@@ -9,13 +8,25 @@ import 'test_helpers.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUpAll(initFfi);
-  tearDown(() async => DatabaseHelper.resetForTesting());
-
-  test('debt providers report loaded after successful database reads',
-      () async {
-    await openTestDb();
-    final container = ProviderContainer();
+  test('debt providers report loaded after successful reads', () async {
+    final container = ProviderContainer(
+      overrides: [
+        debtPersonsProvider.overrideWith(
+          (ref) => DebtPersonNotifier(
+            ref,
+            loadPersons: () async => [person('p1')],
+          ),
+        ),
+        debtTransactionsProvider.overrideWith(
+          (ref) => DebtTransactionNotifier(
+            ref,
+            loadTransactions: () async => [
+              dtx('d1', 'p1', DebtType.gave, 1250),
+            ],
+          ),
+        ),
+      ],
+    );
     addTearDown(container.dispose);
 
     await container.read(debtPersonsProvider.notifier).reload();
@@ -29,6 +40,8 @@ void main() {
       container.read(debtTransactionsLoadStatusProvider),
       DebtLoadStatus.loaded,
     );
+    expect(container.read(debtPersonsProvider).single.id, 'p1');
+    expect(container.read(debtTransactionsProvider).single.id, 'd1');
   });
 
   test('debt providers expose errors and recover on retry', () async {
@@ -40,7 +53,9 @@ void main() {
           (ref) => DebtPersonNotifier(
             ref,
             loadPersons: () async {
-              if (failPersons) throw StateError('simulated people read failure');
+              if (failPersons) {
+                throw StateError('simulated people read failure');
+              }
               return [person('p1')];
             },
           ),
