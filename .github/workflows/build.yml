@@ -2,7 +2,7 @@ name: Verify and Build
 
 # One run executes the whole verification list, keeps going after a failure so
 # every result is visible, writes a PASS/FAIL table to the run summary, and
-# uploads full logs (and the APKs, if they built) as artifacts.
+# publishes APKs as a rolling pre-release on main (artifact uploads are optional).
 
 on:
   push:
@@ -20,7 +20,7 @@ jobs:
     # Needed only by the "Publish release APKs" step below (create/replace the
     # rolling `ci-latest` pre-release). Limited to this repository's token.
     permissions:
-      contents: read
+      contents: write
     defaults:
       run:
         shell: bash          # bash -eo pipefail, so `| tee` cannot hide a failure
@@ -512,7 +512,7 @@ jobs:
               ("Release Android App Bundle build", "R_AAB_BUILD"),
               ("AAB signing and release certificate", "R_AAB_VERIFY"),
               ("Gradle / Kotlin versions resolved", "R_GRADLE"),
-              ("APK package ID == com.ilovetajul.financeflow (debug AND release)", "R_APK_MANIFEST"),
+              ("APK package ID == com.ilovetajul.financeflow (release)", "R_APK_MANIFEST"),
           ]
 
           def outcome(var):
@@ -784,6 +784,24 @@ jobs:
           if-no-files-found: warn
           retention-days: 3
 
+      # GitHub Actions artifact storage is currently over quota. Publish the
+      # tested APKs as the existing rolling ci-latest pre-release on main instead;
+      # this uses repository release assets, not Actions artifact storage.
+      - name: Publish release APKs as pre-release (ci-latest)
+        id: publish_release
+        if: always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && hashFiles('apk-out/release/*.apk') != ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete ci-latest --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
+          gh release create ci-latest apk-out/release/*.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "CI build #${GITHUB_RUN_NUMBER} (${GITHUB_SHA:0:7})" \
+            --notes "Automated CI build of commit ${GITHUB_SHA}. Not a store release."
+
       - name: Remove signing material
         if: always()
         run: rm -f android/key.properties "$RUNNER_TEMP/release.keystore"
@@ -827,7 +845,7 @@ jobs:
           check "Release Android App Bundle build"                                 "$R_AAB_BUILD"
           check "AAB signing and release certificate"                                "$R_AAB_VERIFY"
           check "Gradle / Kotlin versions resolved"                                  "$R_GRADLE"
-          check "APK package ID == com.ilovetajul.financeflow (debug AND release)"      "$R_APK_MANIFEST"
+          check "APK package ID == com.ilovetajul.financeflow (release)"      "$R_APK_MANIFEST"
           if [ "$fail" -ne 0 ]; then
             echo "::error title=Verification failed::At least one required step did not succeed - see the PASS/FAIL list in this step's log."
             exit 1
@@ -837,9 +855,11 @@ jobs:
   # Debug APK is useful for development/testing but is not a production release
   # requirement. Keep it isolated so a native-asset download stall cannot stop
   # the release APK/AAB verification job. A failure is visible but non-blocking.
+  # Debug APK is optional. Free unused runner disk space and build arm64-only
+  # to avoid the hosted runner running out of space while packaging the APK.
   debug_apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     continue-on-error: true
     permissions:
       contents: read
@@ -860,25 +880,46 @@ jobs:
           channel: 'stable'
           cache: true
 
+      - name: Free unused runner disk space
+        run: |
+          echo "Disk before cleanup:"
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/share/boost \
+            /usr/local/lib/android/sdk/system-images \
+            /usr/local/lib/android/sdk/emulator \
+            /opt/ghc /usr/local/.ghcup
+          sudo apt-get clean
+          docker system prune --all --force >/dev/null 2>&1 || true
+          echo "Disk after cleanup:"
+          df -h /
+
       - name: flutter pub get (debug job)
         run: flutter pub get
 
-      - name: Build debug APK (isolated retry)
+      - name: Build debug APK (arm64, isolated retry)
         run: |
           mkdir -p logs
           set +e
           rc=1
           for attempt in 1 2; do
             echo "Debug APK build attempt $attempt/2" | tee -a logs/debug-apk.txt
-            timeout --signal=TERM --kill-after=30s 8m flutter build apk --debug 2>&1 | tee -a logs/debug-apk.txt
+            timeout --signal=TERM --kill-after=30s 15m flutter build apk --debug --target-platform android-arm64 2>&1 | tee -a logs/debug-apk.txt
             rc=${PIPESTATUS[0]}
             if [ "$rc" -eq 0 ]; then
               mkdir -p debug-out
               cp build/app/outputs/flutter-apk/app-debug.apk debug-out/
               exit 0
             fi
+            if grep -qi "No space left on device" logs/debug-apk.txt; then
+              echo "Disk space exhausted; stopping instead of repeating the same failure." | tee -a logs/debug-apk.txt
+              df -h / | tee -a logs/debug-apk.txt
+              exit "$rc"
+            fi
+            if [ "$rc" -ne 124 ] && [ "$rc" -ne 143 ]; then
+              exit "$rc"
+            fi
             if [ "$attempt" -lt 2 ]; then
-              echo "Attempt $attempt failed (exit $rc); retrying after 15 seconds." | tee -a logs/debug-apk.txt
+              echo "Attempt $attempt timed out (exit $rc); retrying after 15 seconds." | tee -a logs/debug-apk.txt
               sleep 15
             fi
           done
@@ -886,19 +927,11 @@ jobs:
 
       - name: Upload debug APK
         if: success()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: financeflow-debug-apk
           path: debug-out/app-debug.apk
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 1
 
-      - name: Upload debug build log
-        if: always()
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: financeflow-debug-build-log
-          path: logs/debug-apk.txt
-          if-no-files-found: warn
-          retention-days: 3
