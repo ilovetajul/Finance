@@ -35,7 +35,7 @@ class AllTransactionsScreen extends ConsumerWidget {
         backgroundColor: AppColors.bg,
         title: Text(
           '${months[selectedMonth.month - 1]} ${selectedMonth.year}',
-          style: const TextStyle(color: AppColors.textPrimary, fontFamily: 'Syne', fontWeight: FontWeight.w700),
+          style: const TextStyle(color: AppColors.textPrimary, fontFamily: 'NotoSansBengali', fontWeight: FontWeight.w700),
         ),
         leading: IconButton(
           onPressed: () => Navigator.pop(context),
@@ -109,7 +109,7 @@ class _Chip extends StatelessWidget {
   Widget build(BuildContext context) => Column(children: [
     Text(label, style: const TextStyle(color: AppColors.textDim, fontSize: 11)),
     const SizedBox(height: 2),
-    Text('৳${value.toStringAsFixed(0)}', style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w700, fontFamily: 'Syne')),
+    Text('৳${value.toStringAsFixed(0)}', style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w700, fontFamily: 'NotoSansBengali')),
   ]);
 }
 
@@ -142,7 +142,7 @@ class _TxTile extends ConsumerWidget {
             backgroundColor: const Color(0xFF141C2E),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
             title: const Text('Delete করবে?',
-              style: TextStyle(color: AppColors.textPrimary, fontFamily: 'Syne', fontWeight: FontWeight.w700)),
+              style: TextStyle(color: AppColors.textPrimary, fontFamily: 'NotoSansBengali', fontWeight: FontWeight.w700)),
             content: Text('"${tx.note}" — ৳${tx.amount.toStringAsFixed(0)}',
               style: const TextStyle(color: AppColors.textMuted, fontSize: 13)),
             actions: [
@@ -181,7 +181,7 @@ class _TxTile extends ConsumerWidget {
                 style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
             ])),
             Text('${isIncome ? '+' : '-'}৳${tx.amount.toStringAsFixed(0)}',
-              style: TextStyle(color: isIncome ? AppColors.teal : AppColors.rose, fontSize: 14, fontWeight: FontWeight.w700, fontFamily: 'Syne')),
+              style: TextStyle(color: isIncome ? AppColors.teal : AppColors.rose, fontSize: 14, fontWeight: FontWeight.w700, fontFamily: 'NotoSansBengali')),
           ]),
         ),
       ),
