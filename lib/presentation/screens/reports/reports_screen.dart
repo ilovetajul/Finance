@@ -52,9 +52,34 @@ class ReportsScreen extends ConsumerWidget {
           loading: () => const Center(
             child: CircularProgressIndicator(color: AppColors.gold)),
           error: (e, st) {
-          appLog('load', e, st);
-          return const Center(child: Text('ডেটা লোড করা যায়নি। অ্যাপ আবার চালু করে দেখুন।'));
-        },
+            appLog('Reports.load', e, st);
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.error_outline_rounded,
+                      color: AppColors.rose,
+                      size: 42,
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'রিপোর্টের ডেটা লোড করা যায়নি।',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: AppColors.textPrimary),
+                    ),
+                    const SizedBox(height: 12),
+                    TextButton(
+                      onPressed: () => ref.invalidate(transactionsProvider),
+                      child: const Text('আবার চেষ্টা করুন'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
           data: (transactions) {
             final monthTransactions = transactions.where((t) =>
                 t.date.year == selectedMonth.year &&
