@@ -26,11 +26,20 @@ void main() {
   });
 
   test('category load exposes an error instead of appearing empty', () async {
-    final helper = await openTestDb();
-    final database = await helper.database;
-    await database.execute('DROP TABLE categories');
-
-    final container = ProviderContainer();
+    final container = ProviderContainer(
+      overrides: [
+        categoriesProvider.overrideWith(
+          (ref) => CategoryNotifier(
+            onLoadStatusChanged: (status) {
+              ref.read(categoryLoadStatusProvider.notifier).state = status;
+            },
+            loadRows: () async {
+              throw StateError('simulated category query failure');
+            },
+          ),
+        ),
+      ],
+    );
     addTearDown(container.dispose);
 
     await container.read(categoriesProvider.notifier).load();
