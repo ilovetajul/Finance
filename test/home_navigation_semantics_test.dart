@@ -30,7 +30,7 @@ void main() {
 
     final homeNode = tester.getSemantics(find.bySemanticsLabel('Home'));
     expect(
-      homeNode.getSemanticsData().flagsCollection.contains(
+      homeNode.getSemanticsData().flagsCollection.hasFlag(
             SemanticsFlag.isSelected,
           ),
       isTrue,
