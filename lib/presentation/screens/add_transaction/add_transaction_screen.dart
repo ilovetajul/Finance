@@ -118,7 +118,7 @@ class _AddState extends ConsumerState<AddTransactionScreen> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Add Transaction', style: TextStyle(color: AppColors.textPrimary, fontSize: 24, fontWeight: FontWeight.w800, fontFamily: 'Syne')),
+              Text('Add Transaction', style: TextStyle(color: AppColors.textPrimary, fontSize: 24, fontWeight: FontWeight.w800, fontFamily: 'NotoSansBengali')),
               Text('তোমার আয় বা খরচ লিখো', style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
             ])),
             GestureDetector(onTap: _openCalc,
@@ -151,13 +151,13 @@ class _AddState extends ConsumerState<AddTransactionScreen> {
               const Text('পরিমাণ লিখো', style: TextStyle(color: AppColors.textMuted, fontSize: 12, fontWeight: FontWeight.w600)),
               const SizedBox(height: 12),
               Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Text('৳', style: TextStyle(color: _col, fontSize: 28, fontWeight: FontWeight.w800, fontFamily: 'Syne')),
+                Text('৳', style: TextStyle(color: _col, fontSize: 28, fontWeight: FontWeight.w800, fontFamily: 'NotoSansBengali')),
                 const SizedBox(width: 8),
                 Expanded(child: TextField(controller: _amountCtrl,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   textAlign: TextAlign.center, onChanged: (_) => setState(() {}),
-                  style: const TextStyle(color: AppColors.textPrimary, fontSize: 40, fontWeight: FontWeight.w800, letterSpacing: -1, fontFamily: 'Syne'),
-                  decoration: const InputDecoration(hintText: '0.00', hintStyle: TextStyle(color: AppColors.textDim, fontSize: 40, fontFamily: 'Syne'), border: InputBorder.none))),
+                  style: const TextStyle(color: AppColors.textPrimary, fontSize: 40, fontWeight: FontWeight.w800, letterSpacing: -1, fontFamily: 'NotoSansBengali'),
+                  decoration: const InputDecoration(hintText: '0.00', hintStyle: TextStyle(color: AppColors.textDim, fontSize: 40, fontFamily: 'NotoSansBengali'), border: InputBorder.none))),
               ]),
               const SizedBox(height: 8),
               Container(height: 2, decoration: BoxDecoration(gradient: _grad, borderRadius: BorderRadius.circular(1))),
@@ -220,7 +220,7 @@ class _AddState extends ConsumerState<AddTransactionScreen> {
               alignment: Alignment.center,
               child: _saving ? const CircularProgressIndicator(color: Colors.white, strokeWidth: 2)
                   : Text(canSave ? 'Save Transaction ✓' : 'পরিমাণ ও Category দিন',
-                      style: TextStyle(color: canSave ? const Color(0xFF0A0E1A) : AppColors.textMuted, fontSize: 15, fontWeight: FontWeight.w800, fontFamily: 'Syne')))),
+                      style: TextStyle(color: canSave ? const Color(0xFF0A0E1A) : AppColors.textMuted, fontSize: 15, fontWeight: FontWeight.w800, fontFamily: 'NotoSansBengali')))),
           const SizedBox(height: 80),
         ]),
       )),
@@ -368,7 +368,7 @@ class _CalcState extends State<_CalcSheet> {
         child: Container(height: 64,
           decoration: BoxDecoration(color: bg ?? const Color(0xFF1E2A40), borderRadius: BorderRadius.circular(16)),
           alignment: Alignment.center,
-          child: Text(label, style: TextStyle(color: fg ?? AppColors.textPrimary, fontSize: 20, fontWeight: FontWeight.w700, fontFamily: 'Syne'))))));
+          child: Text(label, style: TextStyle(color: fg ?? AppColors.textPrimary, fontSize: 20, fontWeight: FontWeight.w700, fontFamily: 'NotoSansBengali'))))));
   }
 
   @override
@@ -381,7 +381,7 @@ class _CalcState extends State<_CalcSheet> {
         const SizedBox(height: 8),
         Padding(padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            const Text('🧮 Calculator', style: TextStyle(color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.w700, fontFamily: 'Syne')),
+            const Text('🧮 Calculator', style: TextStyle(color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.w700, fontFamily: 'NotoSansBengali')),
             GestureDetector(onTap: () => Navigator.pop(context),
               child: Container(padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(8)),
@@ -402,7 +402,7 @@ class _CalcState extends State<_CalcSheet> {
                   child: Text('= ${_fmt(_acc!)}', style: const TextStyle(color: AppColors.gold, fontSize: 13, fontWeight: FontWeight.w600))),
               // Current input / result
               Text(_display, textAlign: TextAlign.right,
-                style: const TextStyle(color: AppColors.textPrimary, fontSize: 36, fontWeight: FontWeight.w800, letterSpacing: -1, fontFamily: 'Syne')),
+                style: const TextStyle(color: AppColors.textPrimary, fontSize: 36, fontWeight: FontWeight.w800, letterSpacing: -1, fontFamily: 'NotoSansBengali')),
             ]))),
         const SizedBox(height: 8),
         Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
@@ -437,7 +437,7 @@ class _CalcState extends State<_CalcSheet> {
                     decoration: BoxDecoration(gradient: AppColors.gradGold, borderRadius: BorderRadius.circular(16),
                       boxShadow: [BoxShadow(color: AppColors.gold.withValues(alpha: 0.4), blurRadius: 12, offset: const Offset(0, 3))]),
                     alignment: Alignment.center,
-                    child: const Text('✓ Use', style: TextStyle(color: Color(0xFF0A0E1A), fontSize: 16, fontWeight: FontWeight.w800, fontFamily: 'Syne')))))),
+                    child: const Text('✓ Use', style: TextStyle(color: Color(0xFF0A0E1A), fontSize: 16, fontWeight: FontWeight.w800, fontFamily: 'NotoSansBengali')))))),
             ]),
           ])),
         const SizedBox(height: 8),
