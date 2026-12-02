@@ -123,7 +123,7 @@ class _EditTransactionScreenState
         title: const Text('Delete করবে?',
           style: TextStyle(
             color: AppColors.textPrimary,
-            fontFamily: 'Syne',
+            fontFamily: 'NotoSansBengali',
             fontWeight: FontWeight.w700,
           )),
         content: Text('"${widget.transaction.note}"',
@@ -178,7 +178,7 @@ class _EditTransactionScreenState
           title: const Text('Edit Transaction',
             style: TextStyle(
               color: AppColors.textPrimary,
-              fontFamily: 'Syne',
+              fontFamily: 'NotoSansBengali',
               fontWeight: FontWeight.w700,
               fontSize: 18,
             )),
@@ -213,7 +213,7 @@ class _EditTransactionScreenState
         title: const Text('Edit Transaction',
           style: TextStyle(
             color: AppColors.textPrimary,
-            fontFamily: 'Syne',
+            fontFamily: 'NotoSansBengali',
             fontWeight: FontWeight.w700,
             fontSize: 18,
           )),
@@ -356,7 +356,7 @@ class _EditTransactionScreenState
                       color: _typeColor,
                       fontSize: 28,
                       fontWeight: FontWeight.w800,
-                      fontFamily: 'Syne',
+                      fontFamily: 'NotoSansBengali',
                     )),
                   const SizedBox(width: 8),
                   Expanded(
@@ -372,7 +372,7 @@ class _EditTransactionScreenState
                         fontSize: 40,
                         fontWeight: FontWeight.w800,
                         letterSpacing: -1,
-                        fontFamily: 'Syne',
+                        fontFamily: 'NotoSansBengali',
                       ),
                       decoration: const InputDecoration(
                         border: InputBorder.none,
@@ -380,7 +380,7 @@ class _EditTransactionScreenState
                         hintStyle: TextStyle(
                           color: AppColors.textDim,
                           fontSize: 40,
-                          fontFamily: 'Syne',
+                          fontFamily: 'NotoSansBengali',
                         )),
                     )),
                 ]),
@@ -582,7 +582,7 @@ class _EditTransactionScreenState
                           color: Color(0xFF0A0E1A),
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
-                          fontFamily: 'Syne',
+                          fontFamily: 'NotoSansBengali',
                         )),
               ),
             ),
