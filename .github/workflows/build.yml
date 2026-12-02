@@ -6,7 +6,7 @@ name: Verify and Build
 
 on:
   push:
-    branches: [ main, fix/phase-3-ci-verification ]
+    branches: [ main, fix/phase-3-ci-verification, work/phase-4-ui-ux ]
   pull_request:
   workflow_dispatch:
 
