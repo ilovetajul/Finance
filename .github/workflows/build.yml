@@ -122,29 +122,6 @@ jobs:
         run: |
           flutter test --reporter expanded --file-reporter json:logs/04-test-results.json 2>&1 | tee logs/04-test-output.txt
 
-      - name: Build debug APK (retry transient native-asset download failures)
-        id: apk_debug
-        continue-on-error: true
-        run: |
-          # GitHub-hosted runners can occasionally receive an expired signed
-          # download URL (for example sqlite3 native assets: HTTP 618 jwt:expired).
-          # Retry transient download failures; persistent build errors still fail.
-          set +e
-          rc=1
-          for attempt in 1 2 3; do
-            echo "Debug APK build attempt $attempt/3" | tee -a logs/05-build-debug.txt
-            timeout --signal=TERM --kill-after=30s 6m flutter build apk --debug 2>&1 | tee -a logs/05-build-debug.txt
-            rc=${PIPESTATUS[0]}
-            if [ "$rc" -eq 0 ]; then
-              exit 0
-            fi
-            if [ "$attempt" -lt 3 ]; then
-              echo "Attempt $attempt failed (exit $rc); retrying after a short delay." | tee -a logs/05-build-debug.txt
-              sleep $((attempt * 10))
-            fi
-          done
-          exit "$rc"
-
       - name: Build release APK
         id: apk_release
         continue-on-error: true
@@ -264,7 +241,7 @@ jobs:
           AAPT=$(ls "${ANDROID_HOME}"/build-tools/*/aapt 2>/dev/null | sort -V | tail -1)
           echo "aapt: $AAPT" | tee logs/08-apk-manifest.txt
           rc=0
-          for apk in build/app/outputs/flutter-apk/app-debug.apk build/app/outputs/flutter-apk/app-release.apk; do
+          for apk in build/app/outputs/flutter-apk/app-release.apk; do
             echo "=== $apk" | tee -a logs/08-apk-manifest.txt
             if [ ! -f "$apk" ]; then echo "MISSING $apk" | tee -a logs/08-apk-manifest.txt; rc=1; continue; fi
             "$AAPT" dump badging "$apk" | grep -E "^package:|^sdkVersion|^targetSdkVersion|^uses-permission" | tee -a logs/08-apk-manifest.txt
@@ -310,10 +287,9 @@ jobs:
         id: apk_preserve
         continue-on-error: true
         run: |
-          mkdir -p apk-out/release apk-out/debug-not-published
+          mkdir -p apk-out/release
           cp build/app/outputs/flutter-apk/app-release.apk apk-out/release/app-universal-release.apk
-          cp build/app/outputs/flutter-apk/app-debug.apk   apk-out/debug-not-published/app-debug.apk
-          ls -l apk-out/release apk-out/debug-not-published | tee logs/09-preserved-apks.txt
+          ls -l apk-out/release | tee logs/09-preserved-apks.txt
 
       - name: Release build with --analyze-size (arm64)
         id: apk_analyze
@@ -513,7 +489,6 @@ jobs:
           R_PUB_DEPS: ${{ steps.pub_deps.outcome }}
           R_ANALYZE: ${{ steps.analyze.outcome }}
           R_TESTS: ${{ steps.tests.outcome }}
-          R_APK_DEBUG: ${{ steps.apk_debug.outcome }}
           R_APK_RELEASE: ${{ steps.apk_release.outcome }}
           R_AAB_BUILD: ${{ steps.aab_release.outcome }}
           R_AAB_VERIFY: ${{ steps.aab_verify.outcome }}
@@ -533,7 +508,6 @@ jobs:
               ("Dependency tree (flutter pub deps)", "R_PUB_DEPS"),
               ("flutter analyze", "R_ANALYZE"),
               ("flutter test", "R_TESTS"),
-              ("Debug APK build", "R_APK_DEBUG"),
               ("Release APK build", "R_APK_RELEASE"),
               ("Release Android App Bundle build", "R_AAB_BUILD"),
               ("AAB signing and release certificate", "R_AAB_VERIFY"),
@@ -648,7 +622,6 @@ jobs:
               ("ARMv7 Release APK (--split-per-abi)", "apk-out/release/app-armeabi-v7a-release.apk"),
               ("x86_64 Release APK (--split-per-abi)", "apk-out/release/app-x86_64-release.apk"),
               ("ARM64 Release APK (--analyze-size build)", "apk-out/release/app-arm64-analyze-size-release.apk"),
-              ("Debug APK (verification only, not published)", "apk-out/debug-not-published/app-debug.apk"),
           ]
           SUSPECTS = ["hive_flutter", "flutter_animate", "intl", "printing", "cupertino_icons"]
 
@@ -712,7 +685,6 @@ jobs:
               for f in extra:
                   n = os.path.getsize(f)
                   print(f"| (extra) {os.path.basename(f)} | {n:,} | {mb(n)} | {mib(n)} | `{package_id(f)}` | GENERATED |")
-              print("\nDebug APKs are always much larger than release APKs; that is expected and is not a release-size problem.")
 
           def breakdown(title, path):
               print(f"\n### What is inside: {title}\n")
@@ -828,7 +800,6 @@ jobs:
           R_PUB_DEPS: ${{ steps.pub_deps.outcome }}
           R_ANALYZE: ${{ steps.analyze.outcome }}
           R_TESTS: ${{ steps.tests.outcome }}
-          R_APK_DEBUG: ${{ steps.apk_debug.outcome }}
           R_APK_RELEASE: ${{ steps.apk_release.outcome }}
           R_AAB_BUILD: ${{ steps.aab_release.outcome }}
           R_AAB_VERIFY: ${{ steps.aab_verify.outcome }}
@@ -852,7 +823,6 @@ jobs:
           check "Dependency tree (flutter pub deps)"                                 "$R_PUB_DEPS"
           check "flutter analyze"                                                    "$R_ANALYZE"
           check "flutter test"                                                       "$R_TESTS"
-          check "Debug APK build"                                                    "$R_APK_DEBUG"
           check "Release APK build"                                                  "$R_APK_RELEASE"
           check "Release Android App Bundle build"                                 "$R_AAB_BUILD"
           check "AAB signing and release certificate"                                "$R_AAB_VERIFY"
@@ -863,3 +833,72 @@ jobs:
             exit 1
           fi
           echo "All required verification steps succeeded."
+
+  # Debug APK is useful for development/testing but is not a production release
+  # requirement. Keep it isolated so a native-asset download stall cannot stop
+  # the release APK/AAB verification job. A failure is visible but non-blocking.
+  debug_apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: 'stable'
+          cache: true
+
+      - name: flutter pub get (debug job)
+        run: flutter pub get
+
+      - name: Build debug APK (isolated retry)
+        run: |
+          mkdir -p logs
+          set +e
+          rc=1
+          for attempt in 1 2; do
+            echo "Debug APK build attempt $attempt/2" | tee -a logs/debug-apk.txt
+            timeout --signal=TERM --kill-after=30s 8m flutter build apk --debug 2>&1 | tee -a logs/debug-apk.txt
+            rc=${PIPESTATUS[0]}
+            if [ "$rc" -eq 0 ]; then
+              mkdir -p debug-out
+              cp build/app/outputs/flutter-apk/app-debug.apk debug-out/
+              exit 0
+            fi
+            if [ "$attempt" -lt 2 ]; then
+              echo "Attempt $attempt failed (exit $rc); retrying after 15 seconds." | tee -a logs/debug-apk.txt
+              sleep 15
+            fi
+          done
+          exit "$rc"
+
+      - name: Upload debug APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: financeflow-debug-apk
+          path: debug-out/app-debug.apk
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Upload debug build log
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: financeflow-debug-build-log
+          path: logs/debug-apk.txt
+          if-no-files-found: warn
+          retention-days: 3
