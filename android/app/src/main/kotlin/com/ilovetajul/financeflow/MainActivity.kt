@@ -1,4 +1,4 @@
-package com.example.financeflow
+package com.ilovetajul.financeflow
 
 import io.flutter.embedding.android.FlutterActivity
 

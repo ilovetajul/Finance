@@ -65,21 +65,20 @@ def releaseSigningMode = hasReleaseSigning ? "RELEASE keystore" : "DEBUG key (no
 println("FinanceFlow release signing: " + releaseSigningMode)
 
 android {
-    // Application ID == namespace == MainActivity package == package_name in
-    // google-services.json. Google Drive sign-in additionally requires an
+    // Application ID == namespace == MainActivity package. Google Drive sign-in additionally requires an
     // Android OAuth client in Google Cloud for THIS package + the SHA-1 of the
     // key that signs the APK (see docs/GOOGLE_DRIVE_SETUP.md).
-    namespace "com.example.financeflow"
+    namespace "com.ilovetajul.financeflow"
     compileSdk flutter.compileSdkVersion
     ndkVersion flutter.ndkVersion
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_1_8
-        targetCompatibility JavaVersion.VERSION_1_8
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
     }
 
     kotlinOptions {
-        jvmTarget = '1.8'
+        jvmTarget = '17'
     }
 
     sourceSets {
@@ -87,9 +86,9 @@ android {
     }
 
     defaultConfig {
-        applicationId "com.example.financeflow"
-        // 21 is the floor required by google_sign_in / image_picker / printing.
-        minSdkVersion Math.max(flutter.minSdkVersion, 21)
+        applicationId "com.ilovetajul.financeflow"
+        // Flutter 3.50 sets the supported Android floor to API 24.
+        minSdkVersion flutter.minSdkVersion
         targetSdkVersion flutter.targetSdkVersion
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName

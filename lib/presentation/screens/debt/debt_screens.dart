@@ -1,6 +1,6 @@
 // lib/presentation/screens/debt/debt_screens.dart
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
@@ -60,7 +60,7 @@ class DebtManagementScreen extends ConsumerWidget {
                   end: Alignment.bottomRight,
                 ),
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: AppColors.gold.withOpacity(0.2)),
+                border: Border.all(color: AppColors.gold.withValues(alpha: 0.2)),
               ),
               child: Row(
                 children: [
@@ -100,7 +100,7 @@ class DebtManagementScreen extends ConsumerWidget {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: AppColors.gold.withOpacity(0.1),
+                      color: AppColors.gold.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: const Text('🤝', style: TextStyle(fontSize: 28)),
@@ -128,7 +128,7 @@ class DebtManagementScreen extends ConsumerWidget {
                         Text(
                           '+ বাটন চাপো',
                           style: TextStyle(
-                            color: AppColors.gold.withOpacity(0.7),
+                            color: AppColors.gold.withValues(alpha: 0.7),
                             fontSize: 13,
                           ),
                         ),
@@ -157,7 +157,7 @@ class DebtManagementScreen extends ConsumerWidget {
                           decoration: BoxDecoration(
                             color: const Color(0xFF141C2E),
                             borderRadius: BorderRadius.circular(18),
-                            border: Border.all(color: Colors.white.withOpacity(0.06)),
+                            border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
                           ),
                           child: Row(
                             children: [
@@ -168,7 +168,7 @@ class DebtManagementScreen extends ConsumerWidget {
                                     )
                                   : CircleAvatar(
                                       radius: 26,
-                                      backgroundColor: AppColors.purple.withOpacity(0.2),
+                                      backgroundColor: AppColors.purple.withValues(alpha: 0.2),
                                       child: Text(
                                         person.name.isNotEmpty
                                             ? person.name[0].toUpperCase()
@@ -296,10 +296,10 @@ class DebtManagementScreen extends ConsumerWidget {
                                 width: 72,
                                 height: 72,
                                 decoration: BoxDecoration(
-                                  color: AppColors.purple.withOpacity(0.15),
+                                  color: AppColors.purple.withValues(alpha: 0.15),
                                   shape: BoxShape.circle,
                                   border: Border.all(
-                                    color: AppColors.purple.withOpacity(0.3),
+                                    color: AppColors.purple.withValues(alpha: 0.3),
                                     width: 2,
                                   ),
                                 ),
@@ -492,7 +492,7 @@ class DebtManagementScreen extends ConsumerWidget {
         hintStyle: const TextStyle(color: AppColors.textDim, fontSize: 13),
         prefixIcon: Icon(icon, color: color, size: 20),
         filled: true,
-        fillColor: Colors.white.withOpacity(0.06),
+        fillColor: Colors.white.withValues(alpha: 0.06),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide.none,
@@ -537,7 +537,7 @@ class PersonLedgerScreen extends ConsumerWidget {
                   )
                 : CircleAvatar(
                     radius: 16,
-                    backgroundColor: AppColors.purple.withOpacity(0.2),
+                    backgroundColor: AppColors.purple.withValues(alpha: 0.2),
                     child: Text(
                       person.name.isNotEmpty ? person.name[0].toUpperCase() : '?',
                       style: const TextStyle(
@@ -576,13 +576,13 @@ class PersonLedgerScreen extends ConsumerWidget {
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
                 color: net >= 0
-                    ? AppColors.teal.withOpacity(0.1)
-                    : AppColors.rose.withOpacity(0.1),
+                    ? AppColors.teal.withValues(alpha: 0.1)
+                    : AppColors.rose.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(18),
                 border: Border.all(
                   color: net >= 0
-                      ? AppColors.teal.withOpacity(0.3)
-                      : AppColors.rose.withOpacity(0.3),
+                      ? AppColors.teal.withValues(alpha: 0.3)
+                      : AppColors.rose.withValues(alpha: 0.3),
                 ),
               ),
               child: Row(
@@ -742,7 +742,7 @@ class PersonLedgerScreen extends ConsumerWidget {
                             color: const Color(0xFF141C2E),
                             borderRadius: BorderRadius.circular(16),
                             border: Border.all(
-                              color: Colors.white.withOpacity(0.06),
+                              color: Colors.white.withValues(alpha: 0.06),
                             ),
                           ),
                           child: Row(
@@ -752,13 +752,13 @@ class PersonLedgerScreen extends ConsumerWidget {
                                 height: 42,
                                 decoration: BoxDecoration(
                                   color: isGave
-                                      ? AppColors.rose.withOpacity(0.15)
-                                      : AppColors.teal.withOpacity(0.15),
+                                      ? AppColors.rose.withValues(alpha: 0.15)
+                                      : AppColors.teal.withValues(alpha: 0.15),
                                   borderRadius: BorderRadius.circular(13),
                                   border: Border.all(
                                     color: isGave
-                                        ? AppColors.rose.withOpacity(0.3)
-                                        : AppColors.teal.withOpacity(0.3),
+                                        ? AppColors.rose.withValues(alpha: 0.3)
+                                        : AppColors.teal.withValues(alpha: 0.3),
                                   ),
                                 ),
                                 child: Center(
@@ -790,8 +790,8 @@ class PersonLedgerScreen extends ConsumerWidget {
                                       '${tx.date.day}/${tx.date.month}/${tx.date.year}',
                                       style: TextStyle(
                                         color: isGave
-                                            ? AppColors.rose.withOpacity(0.8)
-                                            : AppColors.teal.withOpacity(0.8),
+                                            ? AppColors.rose.withValues(alpha: 0.8)
+                                            : AppColors.teal.withValues(alpha: 0.8),
                                         fontSize: 11,
                                       ),
                                     ),
@@ -855,7 +855,7 @@ class PersonLedgerScreen extends ConsumerWidget {
                         width: 40,
                         height: 4,
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.2),
+                          color: Colors.white.withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(2),
                         ),
                       ),
@@ -876,7 +876,7 @@ class PersonLedgerScreen extends ConsumerWidget {
                     Container(
                       padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.04),
+                        color: Colors.white.withValues(alpha: 0.04),
                         borderRadius: BorderRadius.circular(14),
                       ),
                       child: Row(
@@ -936,7 +936,7 @@ class PersonLedgerScreen extends ConsumerWidget {
                           fontWeight: FontWeight.w800,
                         ),
                         filled: true,
-                        fillColor: Colors.white.withOpacity(0.04),
+                        fillColor: Colors.white.withValues(alpha: 0.04),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                           borderSide: BorderSide.none,
@@ -970,7 +970,7 @@ class PersonLedgerScreen extends ConsumerWidget {
                           fontSize: 13,
                         ),
                         filled: true,
-                        fillColor: Colors.white.withOpacity(0.04),
+                        fillColor: Colors.white.withValues(alpha: 0.04),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                           borderSide: BorderSide.none,
@@ -1017,7 +1017,7 @@ class PersonLedgerScreen extends ConsumerWidget {
                           vertical: 12,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.04),
+                          color: Colors.white.withValues(alpha: 0.04),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Row(
@@ -1049,13 +1049,13 @@ class PersonLedgerScreen extends ConsumerWidget {
                       ),
                       decoration: BoxDecoration(
                         color: affectMain
-                            ? AppColors.gold.withOpacity(0.08)
-                            : Colors.white.withOpacity(0.04),
+                            ? AppColors.gold.withValues(alpha: 0.08)
+                            : Colors.white.withValues(alpha: 0.04),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
                           color: affectMain
-                              ? AppColors.gold.withOpacity(0.3)
-                              : Colors.white.withOpacity(0.06),
+                              ? AppColors.gold.withValues(alpha: 0.3)
+                              : Colors.white.withValues(alpha: 0.06),
                         ),
                       ),
                       child: Row(
@@ -1089,7 +1089,7 @@ class PersonLedgerScreen extends ConsumerWidget {
                           Switch(
                             value: affectMain,
                             onChanged: (v) => setS(() => affectMain = v),
-                            activeColor: AppColors.gold,
+                            activeThumbColor: AppColors.gold,
                           ),
                         ],
                       ),
@@ -1163,7 +1163,7 @@ class PersonLedgerScreen extends ConsumerWidget {
                           borderRadius: BorderRadius.circular(14),
                           boxShadow: [
                             BoxShadow(
-                              color: AppColors.gold.withOpacity(0.35),
+                              color: AppColors.gold.withValues(alpha: 0.35),
                               blurRadius: 16,
                               offset: const Offset(0, 4),
                             ),

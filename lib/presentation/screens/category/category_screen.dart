@@ -1,6 +1,6 @@
 // lib/presentation/screens/category/category_screen.dart
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/app_log.dart';
 import '../../../core/money.dart';
@@ -407,7 +407,7 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen>
                 decoration: BoxDecoration(
                   gradient: isIncome ? AppColors.gradTeal : AppColors.gradRose,
                   borderRadius: BorderRadius.circular(14),
-                  boxShadow: [BoxShadow(color: typeColor.withOpacity(0.35), blurRadius: 12, offset: const Offset(0, 4))]),
+                  boxShadow: [BoxShadow(color: typeColor.withValues(alpha: 0.35), blurRadius: 12, offset: const Offset(0, 4))]),
                 child: const Row(mainAxisSize: MainAxisSize.min, children: [
                   Icon(Icons.add_rounded, color: Colors.white, size: 18), SizedBox(width: 6),
                   Text('নতুন', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
@@ -418,12 +418,12 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen>
         Padding(padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Container(
             padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(color: Colors.white.withOpacity(0.04), borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.white.withOpacity(0.06))),
+            decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.04), borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.white.withValues(alpha: 0.06))),
             child: TabBar(controller: _tab,
               indicator: BoxDecoration(
                 gradient: isIncome ? AppColors.gradTeal : AppColors.gradRose,
                 borderRadius: BorderRadius.circular(11),
-                boxShadow: [BoxShadow(color: typeColor.withOpacity(0.3), blurRadius: 8)]),
+                boxShadow: [BoxShadow(color: typeColor.withValues(alpha: 0.3), blurRadius: 8)]),
               labelColor: Colors.white, unselectedLabelColor: AppColors.textMuted,
               labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
               dividerColor: Colors.transparent,
@@ -431,12 +431,12 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen>
                 Tab(child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   const Text('↑ আয়'), const SizedBox(width: 6),
                   Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(color: Colors.white.withOpacity(0.15), borderRadius: BorderRadius.circular(8)),
+                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(8)),
                     child: Text('${incCats.length}', style: const TextStyle(fontSize: 11)))])),
                 Tab(child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   const Text('↓ খরচ'), const SizedBox(width: 6),
                   Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(color: Colors.white.withOpacity(0.15), borderRadius: BorderRadius.circular(8)),
+                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(8)),
                     child: Text('${expCats.length}', style: const TextStyle(fontSize: 11)))])),
               ])),
         ),
@@ -461,7 +461,7 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen>
         onTap: () => onTap(_icons[i]),
         child: AnimatedContainer(duration: const Duration(milliseconds: 150),
           decoration: BoxDecoration(
-            color: sel == _icons[i] ? borderColor.withOpacity(0.2) : Colors.white.withOpacity(0.06),
+            color: sel == _icons[i] ? borderColor.withValues(alpha: 0.2) : Colors.white.withValues(alpha: 0.06),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(color: sel == _icons[i] ? borderColor : Colors.transparent, width: 1.5)),
           child: Center(child: Text(_icons[i], style: const TextStyle(fontSize: 18)))))));
@@ -478,13 +478,13 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen>
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       decoration: const BoxDecoration(color: Color(0xFF141C2E), borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.white.withOpacity(0.2), borderRadius: BorderRadius.circular(2)))),
+        Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(2)))),
         const SizedBox(height: 20),
         Text(title, style: const TextStyle(color: AppColors.textPrimary, fontSize: 18, fontWeight: FontWeight.w800, fontFamily: 'Syne')),
         const SizedBox(height: 20),
         TextField(controller: ctrl, autofocus: true, style: const TextStyle(color: AppColors.textPrimary, fontSize: 15),
           decoration: InputDecoration(hintText: 'Category নাম লেখো', hintStyle: const TextStyle(color: AppColors.textDim, fontSize: 14),
-            filled: true, fillColor: Colors.white.withOpacity(0.06),
+            filled: true, fillColor: Colors.white.withValues(alpha: 0.06),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
             focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: color, width: 1.5)),
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14))),
@@ -514,7 +514,7 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen>
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       decoration: const BoxDecoration(color: Color(0xFF141C2E), borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.white.withOpacity(0.2), borderRadius: BorderRadius.circular(2)))),
+        Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(2)))),
         const SizedBox(height: 20),
         Row(children: [
           Text(selIcon, style: const TextStyle(fontSize: 24)), const SizedBox(width: 10),
@@ -523,7 +523,7 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen>
         const SizedBox(height: 20),
         TextField(controller: ctrl, autofocus: true, style: const TextStyle(color: AppColors.textPrimary, fontSize: 15),
           decoration: InputDecoration(hintText: 'নতুন নাম লেখো', hintStyle: const TextStyle(color: AppColors.textDim, fontSize: 14),
-            filled: true, fillColor: Colors.white.withOpacity(0.06),
+            filled: true, fillColor: Colors.white.withValues(alpha: 0.06),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
             focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: AppColors.gold, width: 1.5)),
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14))),
@@ -541,7 +541,7 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen>
           const SizedBox(width: 10),
           GestureDetector(onTap: onDelete,
             child: Container(height: 50, width: 50,
-              decoration: BoxDecoration(color: AppColors.rose.withOpacity(0.15), borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.rose.withOpacity(0.4))),
+              decoration: BoxDecoration(color: AppColors.rose.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.rose.withValues(alpha: 0.4))),
               child: const Icon(Icons.delete_rounded, color: AppColors.rose, size: 22))),
         ]),
         const SizedBox(height: 8),
@@ -567,7 +567,7 @@ class _CatList extends StatelessWidget {
         const SizedBox(height: 12),
         GestureDetector(onTap: onAdd,
           child: Container(padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-            decoration: BoxDecoration(color: color.withOpacity(0.15), borderRadius: BorderRadius.circular(12), border: Border.all(color: color.withOpacity(0.3))),
+            decoration: BoxDecoration(color: color.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(12), border: Border.all(color: color.withValues(alpha: 0.3))),
             child: Text('+ নতুন Category যোগ করো', style: TextStyle(color: color, fontSize: 14, fontWeight: FontWeight.w700)))),
       ]));
     }
@@ -591,10 +591,10 @@ class _CatList extends StatelessWidget {
             onLongPress: () => onEdit(cat),
             child: Container(
               margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(color: const Color(0xFF141C2E), borderRadius: BorderRadius.circular(18), border: Border.all(color: Colors.white.withOpacity(0.06))),
+              decoration: BoxDecoration(color: const Color(0xFF141C2E), borderRadius: BorderRadius.circular(18), border: Border.all(color: Colors.white.withValues(alpha: 0.06))),
               child: Row(children: [
                 Container(width: 50, height: 50,
-                  decoration: BoxDecoration(color: color.withOpacity(0.12), borderRadius: BorderRadius.circular(15), border: Border.all(color: color.withOpacity(0.25))),
+                  decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(15), border: Border.all(color: color.withValues(alpha: 0.25))),
                   child: Center(child: Text(cat.icon, style: const TextStyle(fontSize: 24)))),
                 const SizedBox(width: 14),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -608,7 +608,7 @@ class _CatList extends StatelessWidget {
                   const Text('মোট', style: TextStyle(color: AppColors.textDim, fontSize: 11)),
                 ]),
                 const SizedBox(width: 6),
-                Icon(Icons.chevron_right_rounded, color: color.withOpacity(0.5), size: 20),
+                Icon(Icons.chevron_right_rounded, color: color.withValues(alpha: 0.5), size: 20),
               ]),
             ),
           );
@@ -648,8 +648,8 @@ class _CatDetailScreen extends ConsumerWidget {
         Padding(padding: const EdgeInsets.all(20),
           child: Container(padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: color.withOpacity(0.25))),
+              color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: color.withValues(alpha: 0.25))),
             child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('মোট ${isIncome ? 'আয়' : 'খরচ'}', style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
@@ -693,7 +693,7 @@ class _CatDetailScreen extends ConsumerWidget {
                       alignment: Alignment.centerRight, padding: const EdgeInsets.only(right: 20),
                       child: const Icon(Icons.delete_rounded, color: Colors.white)),
                     child: Container(margin: const EdgeInsets.only(bottom: 8), padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(color: const Color(0xFF141C2E), borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.white.withOpacity(0.06))),
+                      decoration: BoxDecoration(color: const Color(0xFF141C2E), borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.white.withValues(alpha: 0.06))),
                       child: Row(children: [
                         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text(tx.note, style: const TextStyle(color: AppColors.textPrimary, fontSize: 13, fontWeight: FontWeight.w600)),

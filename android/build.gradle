@@ -1,5 +1,5 @@
-// Root Gradle file – matches the Flutter 3.19 project template. Plugin versions
-// (AGP, Kotlin) are declared ONLY in settings.gradle.
+// Root Gradle file for Flutter 3.50.1. Plugin versions (AGP, Kotlin) are
+// declared ONLY in settings.gradle.
 
 allprojects {
     repositories {

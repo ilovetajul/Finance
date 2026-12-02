@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'app/bootstrap.dart';
@@ -32,7 +32,15 @@ class FinanceFlowApp extends StatelessWidget {
       theme: AppTheme.dark,
       // AppLock: Navigator-এর উপরে বসে, তাই push করা screen/dialog-ও ঢাকা থাকে।
       // PIN চালু থাকলে অ্যাপ চালুর সময় এবং (timeout অনুযায়ী) ব্যাকগ্রাউন্ড থেকে ফিরলে lock হয়।
-      builder: (context, child) => AppLockLayer(child: child ?? const SizedBox.shrink()),
+      builder: (context, child) {
+        // fl_chart and any remaining legacy Material dependencies read theme
+        // data from package:flutter/material.dart. Bridge them while the app
+        // itself uses the standalone material_ui package.
+        // ignore: deprecated_member_use
+        return MaterialUiCompatibilityBridge(
+          child: AppLockLayer(child: child ?? const SizedBox.shrink()),
+        );
+      },
       home: const BootstrapGate(child: HomeShell()),
     );
   }

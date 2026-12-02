@@ -4,7 +4,7 @@
 // Auto-backup: প্রতিদিন একবার app খুললে Drive এ upload
 
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -241,7 +241,9 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         if (!await dl.exists()) await dl.create(recursive: true);
         await File('${dl.path}/$fname').writeAsString(payload);
       } catch (e, st) { appLog('localBackup.downloadCopy', e, st); }
-      await Share.shareXFiles([XFile(file.path)], subject: 'FinanceFlow Backup');
+      await SharePlus.instance.share(
+        ShareParams(files: [XFile(file.path)], subject: 'FinanceFlow Backup'),
+      );
       setState(() { _busy = false; _msg = '✅ Local backup সফল!\n$fname'; });
     } catch (e, st) {
       appLog('localBackup', e, st);
@@ -252,10 +254,12 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
   // ── Local restore ─────────────────────────────────────────────
   Future<void> _localRestore() async {
     if (_busy) return;
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom, allowedExtensions: ['json']);
-    if (result == null || result.files.isEmpty) return;
-    final path = result.files.first.path;
+    final result = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: ['json'],
+    );
+    if (result == null) return;
+    final path = result.path;
     if (path == null) {
       setState(() => _msg = '❌ ফাইলটি পড়া যায়নি।');
       return;
@@ -415,7 +419,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                 decoration: BoxDecoration(
                   color: const Color(0xFF141C2E),
                   borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: Colors.white.withOpacity(0.06))),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.06))),
                 child: Column(children: [
                   const Text('বর্তমান ডেটা',
                     style: TextStyle(color: AppColors.textPrimary,
@@ -447,20 +451,20 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: _account != null
-                      ? AppColors.teal.withOpacity(0.08)
-                      : Colors.white.withOpacity(0.04),
+                      ? AppColors.teal.withValues(alpha: 0.08)
+                      : Colors.white.withValues(alpha: 0.04),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
                     color: _account != null
-                        ? AppColors.teal.withOpacity(0.3)
-                        : Colors.white.withOpacity(0.1))),
+                        ? AppColors.teal.withValues(alpha: 0.3)
+                        : Colors.white.withValues(alpha: 0.1))),
                 child: Row(children: [
                   Container(
                     width: 46, height: 46,
                     decoration: BoxDecoration(
                       color: _account != null
-                          ? AppColors.teal.withOpacity(0.15)
-                          : Colors.white.withOpacity(0.08),
+                          ? AppColors.teal.withValues(alpha: 0.15)
+                          : Colors.white.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(14)),
                     child: Center(child: Text(
                       _account != null ? '✅' : '👤',
@@ -494,9 +498,9 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                         decoration: BoxDecoration(
-                          color: AppColors.rose.withOpacity(0.12),
+                          color: AppColors.rose.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: AppColors.rose.withOpacity(0.3))),
+                          border: Border.all(color: AppColors.rose.withValues(alpha: 0.3))),
                         child: const Text('Sign Out',
                           style: TextStyle(color: AppColors.rose,
                               fontSize: 11, fontWeight: FontWeight.w700)))),
@@ -507,9 +511,9 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppColors.purple.withOpacity(0.08),
+                  color: AppColors.purple.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.purple.withOpacity(0.2))),
+                  border: Border.all(color: AppColors.purple.withValues(alpha: 0.2))),
                 child: const Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -534,7 +538,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                       gradient: AppColors.gradGold,
                       borderRadius: BorderRadius.circular(14),
                       boxShadow: [BoxShadow(
-                        color: AppColors.gold.withOpacity(0.35),
+                        color: AppColors.gold.withValues(alpha: 0.35),
                         blurRadius: 16, offset: const Offset(0, 4))]),
                     alignment: Alignment.center,
                     child: _busy
@@ -559,7 +563,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                     icon: '📥', label: 'Drive Restore',
                     sub: 'Backup বেছে নিন',
                     grad: null, fg: AppColors.textPrimary,
-                    border: Border.all(color: AppColors.teal.withOpacity(0.35)),
+                    border: Border.all(color: AppColors.teal.withValues(alpha: 0.35)),
                     onTap: _busy ? null : _driveRestore)),
                 ]),
 
@@ -579,9 +583,9 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppColors.teal.withOpacity(0.06),
+                  color: AppColors.teal.withValues(alpha: 0.06),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.teal.withOpacity(0.15))),
+                  border: Border.all(color: AppColors.teal.withValues(alpha: 0.15))),
                 child: const Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -604,7 +608,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                 Expanded(child: _Btn(
                   icon: '📂', label: 'Local Restore', sub: 'JSON file',
                   grad: null, fg: AppColors.textPrimary,
-                  border: Border.all(color: AppColors.gold.withOpacity(0.3)),
+                  border: Border.all(color: AppColors.gold.withValues(alpha: 0.3)),
                   onTap: _busy ? null : _localRestore)),
               ]),
 
@@ -630,13 +634,13 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     color: _msg!.startsWith('✅')
-                        ? AppColors.teal.withOpacity(0.1)
-                        : AppColors.rose.withOpacity(0.1),
+                        ? AppColors.teal.withValues(alpha: 0.1)
+                        : AppColors.rose.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
                       color: _msg!.startsWith('✅')
-                          ? AppColors.teal.withOpacity(0.3)
-                          : AppColors.rose.withOpacity(0.3))),
+                          ? AppColors.teal.withValues(alpha: 0.3)
+                          : AppColors.rose.withValues(alpha: 0.3))),
                   child: Text(_msg!,
                     style: TextStyle(
                       color: _msg!.startsWith('✅')
@@ -650,9 +654,9 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: AppColors.rose.withOpacity(0.08),
+                  color: AppColors.rose.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.rose.withOpacity(0.2))),
+                  border: Border.all(color: AppColors.rose.withValues(alpha: 0.2))),
                 child: const Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -701,7 +705,7 @@ class _Btn extends StatelessWidget {
             Text(label, style: TextStyle(color: fg, fontSize: 13,
                 fontWeight: FontWeight.w800, fontFamily: 'Syne')),
             Text(sub, style: TextStyle(
-                color: fg.withOpacity(0.6), fontSize: 10)),
+                color: fg.withValues(alpha: 0.6), fontSize: 10)),
           ]),
       ])));
 }

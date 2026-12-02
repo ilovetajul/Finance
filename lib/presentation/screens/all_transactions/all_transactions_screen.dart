@@ -1,6 +1,6 @@
 // lib/presentation/screens/all_transactions/all_transactions_screen.dart
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/theme.dart';
 import '../../../core/money.dart';
@@ -56,7 +56,7 @@ class AllTransactionsScreen extends ConsumerWidget {
 
               // Summary strip
               Container(margin: const EdgeInsets.fromLTRB(16, 8, 16, 0), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                decoration: BoxDecoration(color: const Color(0xFF141C2E), borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.white.withOpacity(0.06))),
+                decoration: BoxDecoration(color: const Color(0xFF141C2E), borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.white.withValues(alpha: 0.06))),
                 child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
                   _Chip(label: 'আয়',      value: totalIncome,              color: AppColors.teal),
                   Container(width: 1, height: 30, color: Colors.white12),
@@ -166,13 +166,13 @@ class _TxTile extends ConsumerWidget {
         onLongPress: () => Navigator.push(context, MaterialPageRoute(builder: (_) => EditTransactionScreen(transaction: tx))),
         child: Container(
           margin: const EdgeInsets.only(bottom: 8), padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: const Color(0xFF141C2E), borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.white.withOpacity(0.06))),
+          decoration: BoxDecoration(color: const Color(0xFF141C2E), borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.white.withValues(alpha: 0.06))),
           child: Row(children: [
             Container(width: 42, height: 42,
               decoration: BoxDecoration(
-                color: isIncome ? AppColors.teal.withOpacity(0.15) : AppColors.rose.withOpacity(0.15),
+                color: isIncome ? AppColors.teal.withValues(alpha: 0.15) : AppColors.rose.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(13),
-                border: Border.all(color: isIncome ? AppColors.teal.withOpacity(0.3) : AppColors.rose.withOpacity(0.3))),
+                border: Border.all(color: isIncome ? AppColors.teal.withValues(alpha: 0.3) : AppColors.rose.withValues(alpha: 0.3))),
               child: Center(child: Text(tx.icon, style: const TextStyle(fontSize: 18)))),
             const SizedBox(width: 12),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

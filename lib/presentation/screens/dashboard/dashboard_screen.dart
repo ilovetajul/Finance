@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'dart:io';
 import '../../../app/theme.dart';
@@ -134,10 +134,10 @@ class DashboardScreen extends ConsumerWidget {
                               width: 40,
                               height: 40,
                               decoration: BoxDecoration(
-                                color: Colors.white.withOpacity(0.06),
+                                color: Colors.white.withValues(alpha: 0.06),
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
-                                  color: Colors.white.withOpacity(0.08),
+                                  color: Colors.white.withValues(alpha: 0.08),
                                 ),
                               ),
                               child: const Icon(
@@ -208,12 +208,12 @@ class DashboardScreen extends ConsumerWidget {
                             gradient: isSel ? AppColors.gradGold : null,
                             color: isSel
                                 ? null
-                                : Colors.white.withOpacity(0.06),
+                                : Colors.white.withValues(alpha: 0.06),
                             borderRadius: BorderRadius.circular(20),
                             border: Border.all(
                               color: isSel
                                   ? Colors.transparent
-                                  : Colors.white.withOpacity(0.08),
+                                  : Colors.white.withValues(alpha: 0.08),
                             ),
                           ),
                           child: Text(
@@ -246,11 +246,11 @@ class DashboardScreen extends ConsumerWidget {
                       gradient: AppColors.gradBalance,
                       borderRadius: BorderRadius.circular(24),
                       border: Border.all(
-                        color: AppColors.gold.withOpacity(0.15),
+                        color: AppColors.gold.withValues(alpha: 0.15),
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.5),
+                          color: Colors.black.withValues(alpha: 0.5),
                           blurRadius: 30,
                           offset: const Offset(0, 10),
                         ),
@@ -262,7 +262,7 @@ class DashboardScreen extends ConsumerWidget {
                         Text(
                           '${months[selectedMonth.month - 1]} মাসের ব্যালেন্স',
                           style: TextStyle(
-                            color: AppColors.gold.withOpacity(0.8),
+                            color: AppColors.gold.withValues(alpha: 0.8),
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                           ),
@@ -347,7 +347,7 @@ class DashboardScreen extends ConsumerWidget {
                       color: const Color(0xFF141C2E),
                       borderRadius: BorderRadius.circular(18),
                       border: Border.all(
-                        color: Colors.white.withOpacity(0.06),
+                        color: Colors.white.withValues(alpha: 0.06),
                       ),
                     ),
                     child: Column(
@@ -371,8 +371,8 @@ class DashboardScreen extends ConsumerWidget {
                               ),
                               decoration: BoxDecoration(
                                 color: lastMonthBalance >= 0
-                                    ? AppColors.teal.withOpacity(0.15)
-                                    : AppColors.rose.withOpacity(0.15),
+                                    ? AppColors.teal.withValues(alpha: 0.15)
+                                    : AppColors.rose.withValues(alpha: 0.15),
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
@@ -445,7 +445,7 @@ class DashboardScreen extends ConsumerWidget {
                         ),
                         borderRadius: BorderRadius.circular(18),
                         border: Border.all(
-                          color: AppColors.purple.withOpacity(0.3),
+                          color: AppColors.purple.withValues(alpha: 0.3),
                         ),
                       ),
                       child: Row(
@@ -454,10 +454,10 @@ class DashboardScreen extends ConsumerWidget {
                             width: 48,
                             height: 48,
                             decoration: BoxDecoration(
-                              color: AppColors.purple.withOpacity(0.15),
+                              color: AppColors.purple.withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
-                                color: AppColors.purple.withOpacity(0.3),
+                                color: AppColors.purple.withValues(alpha: 0.3),
                               ),
                             ),
                             child: const Center(
@@ -504,13 +504,13 @@ class DashboardScreen extends ConsumerWidget {
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: AppColors.purple.withOpacity(0.15),
+                              color: AppColors.purple.withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: Text(
                               'বিস্তারিত →',
                               style: TextStyle(
-                                color: AppColors.purple.withOpacity(0.9),
+                                color: AppColors.purple.withValues(alpha: 0.9),
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -600,7 +600,7 @@ class DashboardScreen extends ConsumerWidget {
                         child: Container(
                           padding: const EdgeInsets.all(32),
                           decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.04),
+                            color: Colors.white.withValues(alpha: 0.04),
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: const Center(
@@ -744,7 +744,7 @@ class _TxTile extends ConsumerWidget {
           decoration: BoxDecoration(
             color: const Color(0xFF141C2E),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.white.withOpacity(0.06)),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
           ),
           child: Row(
             children: [
@@ -753,13 +753,13 @@ class _TxTile extends ConsumerWidget {
                 height: 42,
                 decoration: BoxDecoration(
                   color: isIncome
-                      ? AppColors.teal.withOpacity(0.15)
-                      : AppColors.rose.withOpacity(0.15),
+                      ? AppColors.teal.withValues(alpha: 0.15)
+                      : AppColors.rose.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(13),
                   border: Border.all(
                     color: isIncome
-                        ? AppColors.teal.withOpacity(0.3)
-                        : AppColors.rose.withOpacity(0.3),
+                        ? AppColors.teal.withValues(alpha: 0.3)
+                        : AppColors.rose.withValues(alpha: 0.3),
                   ),
                 ),
                 child: Center(
@@ -829,7 +829,7 @@ class _SummaryCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: const Color(0xFF141C2E),
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: Colors.white.withOpacity(0.06)),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -959,9 +959,9 @@ class _MiniStat extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.05),
+          color: Colors.white.withValues(alpha: 0.05),
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.white.withOpacity(0.07)),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.07)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1023,9 +1023,9 @@ class _StatCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.04),
+          color: Colors.white.withValues(alpha: 0.04),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: color.withOpacity(0.2)),
+          border: Border.all(color: color.withValues(alpha: 0.2)),
         ),
         child: Column(
           children: [

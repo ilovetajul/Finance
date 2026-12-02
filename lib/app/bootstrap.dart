@@ -5,7 +5,7 @@
 // reads financial data is built. If something fails the user sees a clear
 // message and can retry; no data is touched or deleted.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../core/app_log.dart';
 import '../data/local/database_helper.dart';
 import '../data/local/migration_service.dart';

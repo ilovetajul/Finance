@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'dart:io';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -303,7 +303,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         width: 112, height: 112,
                         decoration: BoxDecoration(
                           gradient: AppColors.gradGold, shape: BoxShape.circle,
-                          boxShadow: [BoxShadow(color: AppColors.gold.withOpacity(0.3), blurRadius: 20)],
+                          boxShadow: [BoxShadow(color: AppColors.gold.withValues(alpha: 0.3), blurRadius: 20)],
                         ),
                         child: const Icon(Icons.person_rounded, color: Colors.white, size: 56),
                       ),
@@ -326,7 +326,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             decoration: InputDecoration(
               hintText: 'নাম লেখো', hintStyle: const TextStyle(color: AppColors.textDim),
               prefixIcon: const Icon(Icons.person_outline_rounded, color: AppColors.gold, size: 20),
-              filled: true, fillColor: Colors.white.withOpacity(0.04),
+              filled: true, fillColor: Colors.white.withValues(alpha: 0.04),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
               focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14),
                 borderSide: const BorderSide(color: AppColors.gold, width: 1.5)),
@@ -342,7 +342,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             decoration: InputDecoration(
               hintText: '০১XXXXXXXXX', hintStyle: const TextStyle(color: AppColors.textDim),
               prefixIcon: const Icon(Icons.phone_outlined, color: AppColors.teal, size: 20),
-              filled: true, fillColor: Colors.white.withOpacity(0.04),
+              filled: true, fillColor: Colors.white.withValues(alpha: 0.04),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
               focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14),
                 borderSide: const BorderSide(color: AppColors.teal, width: 1.5)),
@@ -356,7 +356,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               width: double.infinity, height: 52,
               decoration: BoxDecoration(
                 gradient: AppColors.gradGold, borderRadius: BorderRadius.circular(14),
-                boxShadow: [BoxShadow(color: AppColors.gold.withOpacity(0.3), blurRadius: 16, offset: const Offset(0, 4))],
+                boxShadow: [BoxShadow(color: AppColors.gold.withValues(alpha: 0.3), blurRadius: 16, offset: const Offset(0, 4))],
               ),
               alignment: Alignment.center,
               child: _saving
@@ -378,12 +378,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: const Color(0xFF141C2E), borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: profile.pinEnabled ? AppColors.teal.withOpacity(0.3) : Colors.white.withOpacity(0.06)),
+                border: Border.all(color: profile.pinEnabled ? AppColors.teal.withValues(alpha: 0.3) : Colors.white.withValues(alpha: 0.06)),
               ),
               child: Row(children: [
                 Container(width: 48, height: 48,
                   decoration: BoxDecoration(
-                    color: profile.pinEnabled ? AppColors.teal.withOpacity(0.15) : Colors.white.withOpacity(0.06),
+                    color: profile.pinEnabled ? AppColors.teal.withValues(alpha: 0.15) : Colors.white.withValues(alpha: 0.06),
                     borderRadius: BorderRadius.circular(14)),
                   child: Center(child: Text(profile.pinEnabled ? '🔐' : '🔓', style: const TextStyle(fontSize: 22)))),
                 const SizedBox(width: 14),
@@ -392,7 +392,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   Text(profile.pinEnabled ? 'চালু আছে — ট্যাপ করে বন্ধ করো' : 'বন্ধ — ট্যাপ করে PIN সেট করো',
                     style: TextStyle(color: profile.pinEnabled ? AppColors.teal : AppColors.textMuted, fontSize: 12)),
                 ])),
-                Switch(value: profile.pinEnabled, onChanged: (_) => _showPinSetup(), activeColor: AppColors.teal),
+                Switch(value: profile.pinEnabled, onChanged: (_) => _showPinSetup(), activeThumbColor: AppColors.teal),
               ]),
             ),
           ),
@@ -404,8 +404,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: AppColors.gold.withOpacity(0.06), borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.gold.withOpacity(0.15))),
+              color: AppColors.gold.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.gold.withValues(alpha: 0.15))),
             child: const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('💡', style: TextStyle(fontSize: 16)),
               SizedBox(width: 10),
@@ -451,7 +451,7 @@ class _PinDialogState extends State<_PinDialog> {
     return GestureDetector(
       onTap: onTap,
       child: Container(width: 56, height: 56,
-        decoration: BoxDecoration(color: Colors.white.withOpacity(0.08), borderRadius: BorderRadius.circular(14)),
+        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(14)),
         alignment: Alignment.center,
         child: Text(label, style: const TextStyle(color: AppColors.textPrimary, fontSize: 20, fontWeight: FontWeight.w700))),
     );
@@ -470,7 +470,7 @@ class _PinDialogState extends State<_PinDialog> {
           children: List.generate(4, (i) => Container(
             margin: const EdgeInsets.symmetric(horizontal: 8), width: 14, height: 14,
             decoration: BoxDecoration(shape: BoxShape.circle,
-              color: i < _pin.length ? AppColors.gold : Colors.white.withOpacity(0.2))))),
+              color: i < _pin.length ? AppColors.gold : Colors.white.withValues(alpha: 0.2))))),
         const SizedBox(height: 24),
         Column(children: [
           Row(mainAxisAlignment: MainAxisAlignment.center,
@@ -488,7 +488,7 @@ class _PinDialogState extends State<_PinDialog> {
             Padding(padding: const EdgeInsets.all(4),
               child: GestureDetector(onTap: _back,
                 child: Container(width: 56, height: 56,
-                  decoration: BoxDecoration(color: Colors.white.withOpacity(0.08), borderRadius: BorderRadius.circular(14)),
+                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(14)),
                   child: const Icon(Icons.backspace_outlined, color: AppColors.textMuted, size: 20)))),
           ]),
         ]),
@@ -511,7 +511,7 @@ class _LockTimeoutCard extends ConsumerWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: const Color(0xFF141C2E), borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.white.withOpacity(0.06)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('কখন আবার লক হবে', style: TextStyle(color: AppColors.textPrimary, fontSize: 14, fontWeight: FontWeight.w700)),
@@ -541,9 +541,9 @@ class _LockTimeoutCard extends ConsumerWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                 decoration: BoxDecoration(
-                  color: t == current ? AppColors.teal.withOpacity(0.18) : Colors.white.withOpacity(0.05),
+                  color: t == current ? AppColors.teal.withValues(alpha: 0.18) : Colors.white.withValues(alpha: 0.05),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: t == current ? AppColors.teal : Colors.white.withOpacity(0.08)),
+                  border: Border.all(color: t == current ? AppColors.teal : Colors.white.withValues(alpha: 0.08)),
                 ),
                 child: Text(t.label, style: TextStyle(
                   color: t == current ? AppColors.teal : AppColors.textMuted,
