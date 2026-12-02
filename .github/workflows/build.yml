@@ -206,7 +206,7 @@ jobs:
 
           # Gradle 9 prints "Launcher JVM" and "Daemon JVM", not "JVM".
           # Read the actual Java major version from either runtime line.
-          jm = re.search(r"^(?:Daemon|Launcher) JVM:\\s+(?:.*[/ ])?(\\d+)(?:[.\\s]|$)", gv, re.M)
+          jm = re.search(r"^(?:Daemon|Launcher) JVM:\s+(?:.*[/ ])?(\d+)(?:[.\s]|$)", gv, re.M)
           decide("Java (Gradle JVM)", EXPECT["java"], {
               "./gradlew --version": {jm.group(1)} if jm else set(),
           })
@@ -230,7 +230,7 @@ jobs:
           # settings.gradle is the source of truth for the app's Kotlin Gradle Plugin.
           # The Gradle cache contains historical versions from unrelated plugins/builds;
           # Gradle's embedded Kotlin is also independent of the app's KGP.
-          declared_kotlin = re.findall(r'id\\s+"org\\.jetbrains\\.kotlin\\.android"\\s+version\\s+"([^"]+)"', settings)
+          declared_kotlin = re.findall(r'id\s+"org\.jetbrains\.kotlin\.android"\s+version\s+"([^"]+)"', settings)
           decide("Kotlin Gradle Plugin", EXPECT["kotlin"], {
               "settings.gradle plugin declaration": set(declared_kotlin),
           })
