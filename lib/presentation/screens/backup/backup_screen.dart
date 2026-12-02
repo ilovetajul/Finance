@@ -97,12 +97,21 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
   }
 
   Future<void> _init() async {
-    final prefs = await SharedPreferences.getInstance();
-    final account = await _googleSignIn.signInSilently();
-    setState(() {
-      _account = account;
-      _lastAutoBackup = prefs.getString('last_auto_backup');
-    });
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final account = await _googleSignIn.signInSilently();
+      if (!mounted) return;
+      setState(() {
+        _account = account;
+        _lastAutoBackup = prefs.getString('last_auto_backup');
+      });
+    } catch (e, st) {
+      appLog('BackupScreen.init', e, st);
+      if (!mounted) return;
+      setState(() {
+        _msg = 'Backup status লোড করা যায়নি। আবার চেষ্টা করুন।';
+      });
+    }
   }
 
   // ── Sign in ──────────────────────────────────────────────────
