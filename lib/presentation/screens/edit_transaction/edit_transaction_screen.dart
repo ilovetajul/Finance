@@ -248,23 +248,32 @@ class _EditTransactionScreenState
                 Text(widget.transaction.icon,
                     style: const TextStyle(fontSize: 24)),
                 const SizedBox(width: 12),
-                Column(
-                  crossAxisAlignment:
-                      CrossAxisAlignment.start,
-                  children: [
-                    Text(widget.transaction.note,
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      )),
-                    Text(
-                      'আগের পরিমাণ: ৳${widget.transaction.amount.toStringAsFixed(0)}',
-                      style: const TextStyle(
-                          color: AppColors.gold,
-                          fontSize: 12)),
-                  ],
-                ),
+                Expanded(
+                 child: Column(
+                   crossAxisAlignment: CrossAxisAlignment.start,
+                   children: [
+                     Text(
+                       widget.transaction.note,
+                       maxLines: 2,
+                       overflow: TextOverflow.ellipsis,
+                       style: const TextStyle(
+                         color: AppColors.textPrimary,
+                         fontSize: 13,
+                         fontWeight: FontWeight.w600,
+                       ),
+                     ),
+                     Text(
+                       'আগের পরিমাণ: ৳${widget.transaction.amount.toStringAsFixed(0)}',
+                       maxLines: 1,
+                       overflow: TextOverflow.ellipsis,
+                       style: const TextStyle(
+                         color: AppColors.gold,
+                         fontSize: 12,
+                       ),
+                     ),
+                   ],
+                 ),
+               ),
               ]),
             ),
 
@@ -287,12 +296,15 @@ class _EditTransactionScreenState
                   final isSelected = _type == t;
                   final isIncome = t == TransactionType.income;
                   return Expanded(
-                    child: GestureDetector(
-                      onTap: () => setState(() {
-                        _type = t;
-                        _selectedCategory = null;
-                      }),
-                      child: AnimatedContainer(
+                    child: Semantics(
+                       button: true,
+                       selected: isSelected,
+                       label: isIncome ? 'আয়ের লেনদেন' : 'খরচের লেনদেন',
+                       onTap: () => setState(() {
+                         _type = t;
+                         _selectedCategory = null;
+                       }),
+                       child: AnimatedContainer(
                         duration:
                             const Duration(milliseconds: 250),
                         padding: const EdgeInsets.symmetric(
@@ -471,9 +483,12 @@ class _EditTransactionScreenState
                 itemBuilder: (_, i) {
                   final cat = categories[i];
                   final selected = _selectedCategory?.id == cat.id;
-                  return GestureDetector(
-                    onTap: () => setState(() => _selectedCategory = cat),
-                    child: AnimatedContainer(
+                  return Semantics(
+                     button: true,
+                     selected: selected,
+                     label: '${cat.name} Category',
+                     onTap: () => setState(() => _selectedCategory = cat),
+                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 200),
                       decoration: BoxDecoration(
                         color: selected
@@ -558,9 +573,11 @@ class _EditTransactionScreenState
                 fontWeight: FontWeight.w600,
               )),
             const SizedBox(height: 8),
-            GestureDetector(
-              onTap: () async {
-                final picked = await showDatePicker(
+            Semantics(
+               button: true,
+               label: 'তারিখ নির্বাচন করুন: ${_date.day}/${_date.month}/${_date.year}',
+               onTap: () async {
+                 final picked = await showDatePicker(
                   context: context,
                   initialDate: _date,
                   firstDate: DateTime(2020),
@@ -600,9 +617,12 @@ class _EditTransactionScreenState
             const SizedBox(height: 28),
 
             // Save Button
-            GestureDetector(
-              onTap: _saving ? null : _save,
-              child: Container(
+            Semantics(
+               button: true,
+               enabled: !_saving,
+               label: 'লেনদেন আপডেট করুন',
+               onTap: _saving ? null : _save,
+               child: Container(
                 width: double.infinity,
                 height: 56,
                 decoration: BoxDecoration(

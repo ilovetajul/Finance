@@ -88,12 +88,26 @@ class AllTransactionsScreen extends ConsumerWidget {
               // Summary strip
               Container(margin: const EdgeInsets.fromLTRB(16, 8, 16, 0), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 decoration: BoxDecoration(color: const Color(0xFF141C2E), borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.white.withValues(alpha: 0.06))),
-                child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-                  _Chip(label: 'আয়',      value: totalIncome,              color: AppColors.teal),
+                child: Row(children: [
+                  Expanded(child: _Chip(
+                    label: 'আয়',
+                    value: totalIncome,
+                    color: AppColors.teal,
+                  )),
                   Container(width: 1, height: 30, color: Colors.white12),
-                  _Chip(label: 'খরচ',     value: totalExpense,             color: AppColors.rose),
+                  Expanded(child: _Chip(
+                    label: 'খরচ',
+                    value: totalExpense,
+                    color: AppColors.rose,
+                  )),
                   Container(width: 1, height: 30, color: Colors.white12),
-                  _Chip(label: 'ব্যালেন্স', value: totalIncome - totalExpense, color: totalIncome >= totalExpense ? AppColors.gold : AppColors.rose),
+                  Expanded(child: _Chip(
+                    label: 'ব্যালেন্স',
+                    value: totalIncome - totalExpense,
+                    color: totalIncome >= totalExpense
+                        ? AppColors.gold
+                        : AppColors.rose,
+                  )),
                 ])),
 
               // Hint
@@ -139,9 +153,25 @@ class _Chip extends StatelessWidget {
   const _Chip({required this.label, required this.value, required this.color});
   @override
   Widget build(BuildContext context) => Column(children: [
-    Text(label, style: const TextStyle(color: AppColors.textDim, fontSize: 11)),
+    Text(
+      label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: const TextStyle(color: AppColors.textDim, fontSize: 11),
+    ),
     const SizedBox(height: 2),
-    Text('৳${value.toStringAsFixed(0)}', style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w700, fontFamily: 'NotoSansBengali')),
+    FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        '৳${value.toStringAsFixed(0)}',
+        style: TextStyle(
+          color: color,
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          fontFamily: 'NotoSansBengali',
+        ),
+      ),
+    ),
   ]);
 }
 
@@ -194,7 +224,10 @@ class _TxTile extends ConsumerWidget {
         );
       },
       onDismissed: (direction) => ref.read(transactionsProvider.notifier).remove(tx.id),
-      child: GestureDetector(
+      child: Semantics(
+        button: true,
+        label: '${tx.note}, ${tx.category}, ${isIncome ? 'আয়' : 'খরচ'}, ${tx.amount.toStringAsFixed(0)} টাকা',
+        hint: 'সম্পাদনা করতে চেপে ধরে রাখুন। মুছতে বামে সোয়াইপ করুন।',
         onLongPress: () => Navigator.push(context, MaterialPageRoute(builder: (_) => EditTransactionScreen(transaction: tx))),
         child: Container(
           margin: const EdgeInsets.only(bottom: 8), padding: const EdgeInsets.all(14),
@@ -208,12 +241,35 @@ class _TxTile extends ConsumerWidget {
               child: Center(child: Text(tx.icon, style: const TextStyle(fontSize: 18)))),
             const SizedBox(width: 12),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(tx.note, style: const TextStyle(color: AppColors.textPrimary, fontSize: 13, fontWeight: FontWeight.w600)),
+              Text(
+            tx.note,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppColors.textPrimary,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
               Text('${tx.category} · ${tx.date.day}/${tx.date.month}/${tx.date.year}',
                 style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
             ])),
-            Text('${isIncome ? '+' : '-'}৳${tx.amount.toStringAsFixed(0)}',
-              style: TextStyle(color: isIncome ? AppColors.teal : AppColors.rose, fontSize: 14, fontWeight: FontWeight.w700, fontFamily: 'NotoSansBengali')),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 112),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Text(
+                  '${isIncome ? '+' : '-'}৳${tx.amount.toStringAsFixed(0)}',
+                  style: TextStyle(
+                    color: isIncome ? AppColors.teal : AppColors.rose,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    fontFamily: 'NotoSansBengali',
+                  ),
+                ),
+              ),
+            ),
           ]),
         ),
       ),

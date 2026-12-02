@@ -149,7 +149,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               // Type filter
               ...['সব', 'আয়', 'খরচ'].map((t) => Padding(
                 padding: const EdgeInsets.only(right: 8),
-                child: GestureDetector(
+                child: Semantics(
+                  button: true,
+                  selected: _filterType == t,
+                  label: 'লেনদেনের ধরন: $t',
                   onTap: () => setState(() => _filterType = t),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
@@ -275,18 +278,36 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           // ── Result Summary ──
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(children: [
-              Text('${filtered.length} টি ফলাফল',
-                style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
-              const Spacer(),
-              Text('↑ ৳${totalIncome.toStringAsFixed(0)}',
-                style: const TextStyle(color: AppColors.teal,
-                    fontSize: 12, fontWeight: FontWeight.w600)),
-              const SizedBox(width: 12),
-              Text('↓ ৳${totalExpense.toStringAsFixed(0)}',
-                style: const TextStyle(color: AppColors.rose,
-                    fontSize: 12, fontWeight: FontWeight.w600)),
-            ]),
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 12,
+              runSpacing: 4,
+              children: [
+                Text(
+                  '${filtered.length} টি ফলাফল',
+                  style: const TextStyle(
+                    color: AppColors.textMuted,
+                    fontSize: 12,
+                  ),
+                ),
+                Text(
+                  '↑ ৳${totalIncome.toStringAsFixed(0)}',
+                  style: const TextStyle(
+                    color: AppColors.teal,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  '↓ ৳${totalExpense.toStringAsFixed(0)}',
+                  style: const TextStyle(
+                    color: AppColors.rose,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
           ),
 
           const SizedBox(height: 8),
@@ -423,7 +444,9 @@ class _DateChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Semantics(
+      button: true,
+      label: '${active ? 'নির্বাচিত ' : ''}${label} তারিখ নির্বাচন করুন',
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),

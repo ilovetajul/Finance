@@ -133,9 +133,12 @@ class _AddState extends ConsumerState<AddTransactionScreen> {
             decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.04), borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.white.withValues(alpha: 0.06))),
             child: Row(children: [TransactionType.income, TransactionType.expense].map((t) {
               final isSel = _type == t;
-              return Expanded(child: GestureDetector(
-                onTap: () => setState(() { _type = t; _selectedCat = null; }),
-                child: AnimatedContainer(duration: const Duration(milliseconds: 250),
+              return Expanded(child: Semantics(
+                 button: true,
+                 selected: isSel,
+                 label: t == TransactionType.income ? 'আয়ের লেনদেন' : 'খরচের লেনদেন',
+                 onTap: () => setState(() { _type = t; _selectedCat = null; }),
+                 child: AnimatedContainer(duration: const Duration(milliseconds: 250),
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   decoration: BoxDecoration(gradient: isSel ? _grad : null, borderRadius: BorderRadius.circular(13)),
                   alignment: Alignment.center,
@@ -243,8 +246,12 @@ class _AddState extends ConsumerState<AddTransactionScreen> {
                   itemCount: cats.length,
                   itemBuilder: (_, i) {
                     final cat = cats[i]; final sel = _selectedCat?.id == cat.id;
-                    return GestureDetector(onTap: () => setState(() => _selectedCat = cat),
-                      child: AnimatedContainer(duration: const Duration(milliseconds: 200),
+                    return Semantics(
+                       button: true,
+                       selected: sel,
+                       label: '${cat.name} Category',
+                       onTap: () => setState(() => _selectedCat = cat),
+                       child: AnimatedContainer(duration: const Duration(milliseconds: 200),
                         decoration: BoxDecoration(color: sel ? _col.withValues(alpha: 0.15) : Colors.white.withValues(alpha: 0.04),
                           border: Border.all(color: sel ? _col : Colors.white.withValues(alpha: 0.07), width: 1.5), borderRadius: BorderRadius.circular(14)),
                         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -268,9 +275,11 @@ class _AddState extends ConsumerState<AddTransactionScreen> {
           // Date
           const Text('Date', style: TextStyle(color: AppColors.textMuted, fontSize: 12, fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
-          GestureDetector(
-            onTap: () async {
-              final picked = await showDatePicker(context: context, initialDate: _date, firstDate: DateTime(2020), lastDate: DateTime.now(),
+          Semantics(
+             button: true,
+             label: 'তারিখ নির্বাচন করুন: ${_date.day}/${_date.month}/${_date.year}',
+             onTap: () async {
+               final picked = await showDatePicker(context: context, initialDate: _date, firstDate: DateTime(2020), lastDate: DateTime.now(),
                 builder: (ctx, child) => Theme(data: ThemeData.dark().copyWith(colorScheme: const ColorScheme.dark(primary: AppColors.gold)), child: child!));
               if (picked != null) setState(() => _date = picked);
             },
@@ -280,8 +289,12 @@ class _AddState extends ConsumerState<AddTransactionScreen> {
                 Text('${_date.day}/${_date.month}/${_date.year}', style: const TextStyle(color: AppColors.textPrimary, fontSize: 14))]))),
           const SizedBox(height: 28),
           // Save
-          GestureDetector(onTap: _saving ? null : _save,
-            child: AnimatedContainer(duration: const Duration(milliseconds: 300), width: double.infinity, height: 56,
+          Semantics(
+             button: true,
+             enabled: !_saving,
+             label: 'লেনদেন সংরক্ষণ',
+             onTap: _saving ? null : _save,
+             child: AnimatedContainer(duration: const Duration(milliseconds: 300), width: double.infinity, height: 56,
               decoration: BoxDecoration(gradient: canSave ? AppColors.gradGold : null, color: canSave ? null : Colors.white.withValues(alpha: 0.07), borderRadius: BorderRadius.circular(16),
                 boxShadow: canSave ? [BoxShadow(color: AppColors.gold.withValues(alpha: 0.35), blurRadius: 20, offset: const Offset(0, 6))] : null),
               alignment: Alignment.center,
