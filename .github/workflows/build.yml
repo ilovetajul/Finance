@@ -16,6 +16,7 @@ env:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     # Needed only by the "Publish release APKs" step below (create/replace the
     # rolling `ci-latest` pre-release). Limited to this repository's token.
     permissions:
@@ -132,7 +133,7 @@ jobs:
           rc=1
           for attempt in 1 2 3; do
             echo "Debug APK build attempt $attempt/3" | tee -a logs/05-build-debug.txt
-            flutter build apk --debug 2>&1 | tee -a logs/05-build-debug.txt
+            timeout --signal=TERM --kill-after=30s 6m flutter build apk --debug 2>&1 | tee -a logs/05-build-debug.txt
             rc=${PIPESTATUS[0]}
             if [ "$rc" -eq 0 ]; then
               exit 0
