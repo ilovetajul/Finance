@@ -335,7 +335,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text('Restore করবে?',
           style: TextStyle(color: AppColors.textPrimary,
-              fontFamily: 'Syne', fontWeight: FontWeight.w700)),
+              fontFamily: 'NotoSansBengali', fontWeight: FontWeight.w700)),
         content: Text(
           '${summary.toString().trim()}\n\n'
           'Merge: শুধু যা নেই তা যোগ হবে, কিছু মুছবে না।\n'
@@ -363,7 +363,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text('নিশ্চিত?',
           style: TextStyle(color: AppColors.textPrimary,
-              fontFamily: 'Syne', fontWeight: FontWeight.w700)),
+              fontFamily: 'NotoSansBengali', fontWeight: FontWeight.w700)),
         content: const Text(
           'This will replace your current FinanceFlow data with the selected backup. '
           'Your current data will first be backed up automatically.\n\n'
@@ -408,7 +408,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
 
               const Text('Backup & Restore',
                 style: TextStyle(color: AppColors.textPrimary,
-                    fontSize: 24, fontWeight: FontWeight.w800, fontFamily: 'Syne')),
+                    fontSize: 24, fontWeight: FontWeight.w800, fontFamily: 'NotoSansBengali')),
               const Text('তোমার ডেটা সুরক্ষিত রাখো',
                 style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
               const SizedBox(height: 20),
@@ -423,7 +423,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                 child: Column(children: [
                   const Text('বর্তমান ডেটা',
                     style: TextStyle(color: AppColors.textPrimary,
-                        fontSize: 14, fontWeight: FontWeight.w700, fontFamily: 'Syne')),
+                        fontSize: 14, fontWeight: FontWeight.w700, fontFamily: 'NotoSansBengali')),
                   const SizedBox(height: 12),
                   const Divider(color: Colors.white12),
                   const SizedBox(height: 12),
@@ -442,7 +442,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                 SizedBox(width: 8),
                 Text('Google Drive Backup',
                   style: TextStyle(color: AppColors.textPrimary,
-                      fontSize: 15, fontWeight: FontWeight.w800, fontFamily: 'Syne')),
+                      fontSize: 15, fontWeight: FontWeight.w800, fontFamily: 'NotoSansBengali')),
               ]),
               const SizedBox(height: 10),
 
@@ -549,7 +549,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                             SizedBox(width: 10),
                             Text('Google দিয়ে Sign In করো',
                               style: TextStyle(color: Color(0xFF0A0E1A),
-                                  fontSize: 15, fontWeight: FontWeight.w800, fontFamily: 'Syne')),
+                                  fontSize: 15, fontWeight: FontWeight.w800, fontFamily: 'NotoSansBengali')),
                           ])))
               else
                 Row(children: [
@@ -577,7 +577,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                 SizedBox(width: 8),
                 Text('Local Backup',
                   style: TextStyle(color: AppColors.textPrimary,
-                      fontSize: 15, fontWeight: FontWeight.w800, fontFamily: 'Syne')),
+                      fontSize: 15, fontWeight: FontWeight.w800, fontFamily: 'NotoSansBengali')),
               ]),
               const SizedBox(height: 8),
               Container(
@@ -703,7 +703,7 @@ class _Btn extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(label, style: TextStyle(color: fg, fontSize: 13,
-                fontWeight: FontWeight.w800, fontFamily: 'Syne')),
+                fontWeight: FontWeight.w800, fontFamily: 'NotoSansBengali')),
             Text(sub, style: TextStyle(
                 color: fg.withValues(alpha: 0.6), fontSize: 10)),
           ]),
@@ -716,7 +716,7 @@ class _Info extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Expanded(child: Column(children: [
     Text(value, style: TextStyle(color: color, fontSize: 13,
-        fontWeight: FontWeight.w800, fontFamily: 'Syne')),
+        fontWeight: FontWeight.w800, fontFamily: 'NotoSansBengali')),
     Text(label, style: const TextStyle(color: AppColors.textDim, fontSize: 10)),
   ]));
 }
