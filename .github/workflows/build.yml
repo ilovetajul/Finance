@@ -784,6 +784,28 @@ jobs:
           if-no-files-found: warn
           retention-days: 3
 
+      # Publish a separate, downloadable Phase 3 test build without replacing
+      # the production-facing rolling ci-latest pre-release. GitHub Release assets
+      # do not consume the Actions artifact storage quota.
+      - name: Publish Phase 3 verification APKs (ci-phase3-test)
+        id: publish_phase3_test
+        if: always() && github.ref == 'refs/heads/fix/phase-3-ci-verification' && github.event_name != 'pull_request' && hashFiles('apk-out/release/*.apk') != ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          assets=(apk-out/release/*.apk)
+          if [ -f build/app/outputs/bundle/release/app-release.aab ]; then
+            assets+=(build/app/outputs/bundle/release/app-release.aab)
+          fi
+          gh release delete ci-phase3-test --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
+          gh release create ci-phase3-test "${assets[@]}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "Phase 3 verification build #${GITHUB_RUN_NUMBER} (${GITHUB_SHA:0:7})" \
+            --notes "Testing build from the Phase 3 CI verification branch. Not a Play Store release."
+
       # GitHub Actions artifact storage is currently over quota. Publish the
       # tested APKs as the existing rolling ci-latest pre-release on main instead;
       # this uses repository release assets, not Actions artifact storage.
