@@ -354,12 +354,15 @@ class DatabaseHelper {
     await db.delete('transactions');
   }
 
+  /// Inserts a collection without silently replacing an existing ledger row.
+  /// Callers that need replace semantics must use BackupService.restore, which
+  /// validates the complete backup and applies it atomically.
   Future<void> insertAll(List<model.Transaction> txs) async {
     final db = await database;
     final batch = db.batch();
     for (final tx in txs) {
       batch.insert('transactions', tx.toJson(),
-          conflictAlgorithm: ConflictAlgorithm.replace);
+          conflictAlgorithm: ConflictAlgorithm.abort);
     }
     await batch.commit(noResult: true);
   }
