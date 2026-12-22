@@ -34,6 +34,32 @@ void main() {
       expect((await h.getAllTransactions()).map((t) => t.id), ['b']);
     });
 
+    test('duplicate ledger IDs are rejected without replacing existing financial rows', () async {
+      final h = await openTestDb();
+      await h.insertTransaction(tx('same', amount: 100));
+      await expectLater(
+        h.insertTransaction(tx('same', amount: 900)),
+        throwsA(anything),
+      );
+      final stored = (await h.getAllTransactions()).single;
+      expect(stored.id, 'same');
+      expect(stored.amount, 100);
+
+      await h.insertPerson(person('p1'));
+      await h.insertDebtTransaction(
+        dtx('d1', 'p1', DebtType.gave, 500),
+        mirror: tx('linked', amount: 500, sourceId: 'd1'),
+      );
+      await expectLater(
+        h.insertTransaction(tx('linked', amount: 999)),
+        throwsA(anything),
+      );
+      final linked = (await h.getAllTransactions())
+          .singleWhere((t) => t.id == 'linked');
+      expect(linked.amount, 500);
+      expect(linked.sourceId, 'd1');
+    });
+
     test('null note in database does not crash parsing', () async {
       final h = await openTestDb();
       final db = await h.database;
