@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -29,7 +31,7 @@ void main() {
     final homeNode = tester.getSemantics(find.bySemanticsLabel('Home'));
     expect(
       homeNode.getSemanticsData().flagsCollection.isSelected,
-      isTrue,
+      Tristate.isTrue,
     );
 
     await tester.tap(find.bySemanticsLabel('Category'));
