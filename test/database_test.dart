@@ -60,6 +60,21 @@ void main() {
       expect(linked.sourceId, 'd1');
     });
 
+    test('bulk ledger insert rejects duplicate IDs without replacing or partially inserting', () async {
+      final h = await openTestDb();
+      await h.insertTransaction(tx('existing', amount: 100));
+      await expectLater(
+        h.insertAll([
+          tx('new-row', amount: 200),
+          tx('existing', amount: 900),
+        ]),
+        throwsA(anything),
+      );
+      final stored = await h.getAllTransactions();
+      expect(stored.map((t) => t.id).toSet(), {'existing'});
+      expect(stored.single.amount, 100);
+    });
+
     test('null note in database does not crash parsing', () async {
       final h = await openTestDb();
       final db = await h.database;
