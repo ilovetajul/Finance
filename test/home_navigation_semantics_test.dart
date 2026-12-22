@@ -1,5 +1,3 @@
-import 'dart:ui' show SemanticsFlag;
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -30,9 +28,7 @@ void main() {
 
     final homeNode = tester.getSemantics(find.bySemanticsLabel('Home'));
     expect(
-      homeNode.getSemanticsData().flagsCollection.hasFlag(
-            SemanticsFlag.isSelected,
-          ),
+      homeNode.getSemanticsData().flagsCollection.isSelected,
       isTrue,
     );
 
