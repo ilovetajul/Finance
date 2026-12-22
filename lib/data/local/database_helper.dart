@@ -319,10 +319,13 @@ class DatabaseHelper {
     return maps.map(model.Transaction.fromJson).toList();
   }
 
+  /// Inserts a new ledger row. Duplicate IDs are rejected rather than
+  /// replacing an existing row (which could silently overwrite financial data
+  /// or a debt-linked ledger entry).
   Future<void> insertTransaction(model.Transaction tx) async {
     final db = await database;
     await db.insert('transactions', tx.toJson(),
-        conflictAlgorithm: ConflictAlgorithm.replace);
+        conflictAlgorithm: ConflictAlgorithm.abort);
   }
 
   Future<void> updateTransaction(model.Transaction tx) async {
