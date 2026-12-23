@@ -467,7 +467,10 @@ void main() {
 
     test('a ledger entry whose sourceId points at a CONFLICTED debt transaction is never linked to it', () async {
       final b = await backupOfSeed(); // contains m1 (sourceId = d1)
-      await h.deleteTransaction('m1'); // the database lacks m1, so a merge would insert it
+      // Simulate an absent mirror row directly; the public helper correctly blocks
+      // deleting debt-linked rows, so this fixture intentionally bypasses that API.
+      final db = await h.database;
+      await db.delete('transactions', where: 'id = ?', whereArgs: ['m1']);
       await update('debt_transactions', {'amount': 9999.0}, 'd1'); // d1 exists with different content
       final before = await snapshot();
 
