@@ -613,7 +613,9 @@ class BackupService {
     final v = m['amount'];
     if (v is! num) throw const FormatException('bad amount');
     final d = v.toDouble();
-    if (d.isNaN || d.isInfinite || d < 0) throw const FormatException('bad amount');
+    if (d.isNaN || d.isInfinite || d < 0 || d > Money.maxAmount) {
+      throw const FormatException('bad amount');
+    }
     return d;
   }
 
