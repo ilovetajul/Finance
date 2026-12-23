@@ -184,6 +184,10 @@ void main() {
       expectInvalid(jsonEncode(m));
 
       m = await base();
+      m['database']['transactions'][0]['amount'] = 1000000000;
+      expectInvalid(jsonEncode(m));
+
+      m = await base();
       m['database']['transactions'][0]['date'] = 'yesterday';
       expectInvalid(jsonEncode(m));
 
@@ -198,6 +202,14 @@ void main() {
       m = await base();
       m['debt']['transactions'][0]['personId'] = 'nobody';
       expectInvalid(jsonEncode(m));
+    });
+
+    test('maximum supported amount is preserved as exact integer poisha in backup', () async {
+      final m = jsonDecode(await validJson()) as Map<String, dynamic>;
+      m['database']['transactions'][0]['amount'] = 999999999.99;
+      final parsed = svc.parse(jsonEncode(m));
+      expect(parsed.transactions[0]['amount'], 999999999.99);
+      expect(parsed.transactions[0]['amountPaise'], 99999999999);
     });
 
     test('newer backup version is rejected with the dedicated message', () async {
