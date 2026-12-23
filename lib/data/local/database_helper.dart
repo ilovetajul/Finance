@@ -312,6 +312,12 @@ class DatabaseHelper {
         conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
+  static void _validateMoneyAmount(double amount) {
+    if (!amount.isFinite || amount < 0 || amount > Money.maxAmount) {
+      throw ArgumentError.value(amount, 'amount', 'Outside supported money range');
+    }
+  }
+
   // ── transactions (existing API kept) ──────────────────────────────────────
   Future<List<model.Transaction>> getAllTransactions() async {
     final db = await database;
@@ -323,6 +329,7 @@ class DatabaseHelper {
   /// replacing an existing row (which could silently overwrite financial data
   /// or a debt-linked ledger entry).
   Future<void> insertTransaction(model.Transaction tx) async {
+    _validateMoneyAmount(tx.amount);
     final db = await database;
     await db.insert('transactions', tx.toJson(),
         conflictAlgorithm: ConflictAlgorithm.abort);
@@ -331,6 +338,7 @@ class DatabaseHelper {
   /// Updates only ordinary ledger rows. Debt-linked rows are owned by the
   /// debt transaction and must be changed through the debt workflow.
   Future<void> updateTransaction(model.Transaction tx) async {
+    _validateMoneyAmount(tx.amount);
     final db = await database;
     await db.transaction((txn) async {
       final rows = await txn.query('transactions',
@@ -673,6 +681,8 @@ class DatabaseHelper {
   /// ONE database transaction: both are saved or neither is.
   Future<void> insertDebtTransaction(DebtTransaction t,
       {model.Transaction? mirror}) async {
+    _validateMoneyAmount(t.amount);
+    if (mirror != null) _validateMoneyAmount(mirror.amount);
     final db = await database;
     await db.transaction((txn) async {
       await txn.insert('debt_transactions', t.toJson(),
