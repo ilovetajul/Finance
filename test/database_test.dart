@@ -148,6 +148,29 @@ void main() {
       expect(await h.getAllTransactions(), isEmpty);
     });
 
+    test('database layer blocks direct edits and deletes of debt-linked ledger rows', () async {
+      final h = await openTestDb();
+      await h.insertPerson(person('p1'));
+      await h.insertDebtTransaction(
+        dtx('d1', 'p1', DebtType.gave, 500),
+        mirror: tx('linked-protected', amount: 500, sourceId: 'd1'),
+      );
+
+      await expectLater(
+        h.updateTransaction(tx('linked-protected', amount: 900)),
+        throwsA(isA<StateError>()),
+      );
+      await expectLater(
+        h.deleteTransaction('linked-protected'),
+        throwsA(isA<StateError>()),
+      );
+
+      final linked = (await h.getAllTransactions()).single;
+      expect(linked.amount, 500);
+      expect(linked.sourceId, 'd1');
+      expect((await h.getAllDebtTransactions()).single.id, 'd1');
+    });
+
     test('debt + mirror insert is atomic', () async {
       final h = await openTestDb();
       await h.insertPerson(person('p1'));
