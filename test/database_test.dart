@@ -60,6 +60,45 @@ void main() {
       expect(linked.sourceId, 'd1');
     });
 
+
+    test('concurrent ledger writes persist distinct rows and reject duplicate IDs safely', () async {
+      final h = await openTestDb();
+
+      // Independent writes started together must both survive.
+      await Future.wait([
+        h.insertTransaction(tx('parallel-a', amount: 125.25)),
+        h.insertTransaction(tx('parallel-b', amount: 275.50)),
+      ]);
+      final distinct = await h.getAllTransactions();
+      expect(distinct.map((t) => t.id).toSet(), {'parallel-a', 'parallel-b'});
+
+      // Competing writes for one primary key: exactly one may win, and the
+      // losing write must never replace the winner's financial amount.
+      final outcomes = await Future.wait([
+        () async {
+          try {
+            await h.insertTransaction(tx('parallel-duplicate', amount: 100));
+            return true;
+          } catch (_) {
+            return false;
+          }
+        }(),
+        () async {
+          try {
+            await h.insertTransaction(tx('parallel-duplicate', amount: 200));
+            return true;
+          } catch (_) {
+            return false;
+          }
+        }(),
+      ]);
+      expect(outcomes.where((inserted) => inserted).length, 1);
+      expect(outcomes.where((inserted) => !inserted).length, 1);
+      final duplicate = (await h.getAllTransactions())
+          .where((t) => t.id == 'parallel-duplicate').toList();
+      expect(duplicate.length, 1);
+      expect([100.0, 200.0], contains(duplicate.single.amount));
+    });
     test('bulk ledger insert rejects duplicate IDs without replacing or partially inserting', () async {
       final h = await openTestDb();
       await h.insertTransaction(tx('existing', amount: 100));
