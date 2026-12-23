@@ -423,7 +423,7 @@ How to read a run:
 
 * Declared in `pubspec.yaml` but not imported anywhere in `lib/` or `test/`: `hive_flutter`, `flutter_animate`, `intl`, `printing`, `cupertino_icons`. Nothing has been removed yet.
 * `lib/presentation/screens/dashboard/all_transactions_screen.dart` is not referenced; the app uses `screens/all_transactions/all_transactions_screen.dart`. That unused duplicate was not given the debt-linked guard, so its swipe-delete remains **unguarded at UI level** (the provider would still refuse, which would break that list's swipe if it were ever wired in).
-* `TransactionNotifier.restoreAll` is unused and **bypasses the debt-linked provider guard**.
+* The unused non-atomic `TransactionNotifier.restoreAll` / `DatabaseHelper.deleteAll` path has been removed; backup restoration must use `BackupService.restore` (validated and atomic).
 * `AppInfo.version` (used in backup files) is a constant that must be kept in sync with `pubspec.yaml` by hand.
 
 ---
