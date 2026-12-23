@@ -114,6 +114,26 @@ void main() {
       expect(stored.single.amount, 100);
     });
 
+    test('database write boundary rejects amounts outside supported range', () async {
+      final h = await openTestDb();
+      await expectLater(
+        h.insertTransaction(tx('too-large', amount: 1000000000)),
+        throwsA(isA<ArgumentError>()),
+      );
+      await expectLater(
+        h.insertTransaction(tx('negative', amount: -1)),
+        throwsA(isA<ArgumentError>()),
+      );
+      expect(await h.getAllTransactions(), isEmpty);
+
+      await h.insertPerson(person('p1'));
+      await expectLater(
+        h.insertDebtTransaction(dtx('bad-debt', 'p1', DebtType.gave, 1000000000)),
+        throwsA(isA<ArgumentError>()),
+      );
+      expect(await h.getAllDebtTransactions(), isEmpty);
+    });
+
     test('null note in database does not crash parsing', () async {
       final h = await openTestDb();
       final db = await h.database;
