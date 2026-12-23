@@ -67,11 +67,6 @@ class TransactionNotifier extends AsyncNotifier<List<Transaction>> {
     ref.invalidateSelf();
   }
 
-  Future<void> restoreAll(List<Transaction> txs) async {
-    await _db.deleteAll();
-    await _db.insertAll(txs);
-    ref.invalidateSelf();
-  }
 }
 
 final selectedMonthProvider = StateProvider<DateTime>(
