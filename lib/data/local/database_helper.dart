@@ -370,12 +370,6 @@ class DatabaseHelper {
     return rows.isNotEmpty && rows.first['sourceId'] != null;
   }
 
-  /// Kept for compatibility. Prefer BackupService.restore (atomic, validated).
-  Future<void> deleteAll() async {
-    final db = await database;
-    await db.delete('transactions');
-  }
-
   /// Inserts a collection without silently replacing an existing ledger row.
   /// Callers that need replace semantics must use BackupService.restore, which
   /// validates the complete backup and applies it atomically.
