@@ -243,6 +243,89 @@ void main() {
     });
   });
 
+  group('schema migration v2 -> v3', () {
+    test('existing ledger and debt amounts migrate to exact integer poisha', () async {
+      final dir = Directory.systemTemp.createTempSync('ff_v2_mig');
+      final path = p.join(dir.path, 'v2.db');
+      final old = await databaseFactory.openDatabase(path,
+          options: OpenDatabaseOptions(
+              version: 2,
+              onCreate: (db, v) async {
+                await db.execute('''
+                  CREATE TABLE transactions (
+                    id TEXT PRIMARY KEY, type TEXT NOT NULL,
+                    category TEXT NOT NULL, amount REAL NOT NULL,
+                    note TEXT, date TEXT NOT NULL, icon TEXT NOT NULL,
+                    sourceId TEXT
+                  )
+                ''');
+                await db.execute('''
+                  CREATE TABLE categories (
+                    id TEXT PRIMARY KEY, name TEXT NOT NULL,
+                    icon TEXT NOT NULL, type TEXT NOT NULL,
+                    position INTEGER NOT NULL DEFAULT 0
+                  )
+                ''');
+                await db.execute('''
+                  CREATE TABLE debt_persons (
+                    id TEXT PRIMARY KEY, name TEXT NOT NULL,
+                    phone TEXT NOT NULL DEFAULT '', imagePath TEXT
+                  )
+                ''');
+                await db.execute('''
+                  CREATE TABLE debt_transactions (
+                    id TEXT PRIMARY KEY, personId TEXT NOT NULL,
+                    amount REAL NOT NULL, type TEXT NOT NULL,
+                    date TEXT NOT NULL, note TEXT NOT NULL DEFAULT '',
+                    FOREIGN KEY (personId) REFERENCES debt_persons(id) ON DELETE CASCADE
+                  )
+                ''');
+                await db.execute('''
+                  CREATE TABLE app_meta (
+                    key TEXT PRIMARY KEY, value TEXT NOT NULL
+                  )
+                ''');
+                await db.execute('CREATE INDEX idx_tx_date ON transactions(date)');
+                await db.execute('CREATE INDEX idx_tx_source ON transactions(sourceId)');
+                await db.execute('CREATE INDEX idx_debt_tx_person ON debt_transactions(personId)');
+              }));
+      await old.insert('transactions', {
+        'id': 'legacy-ledger', 'type': 'expense', 'category': 'খাবার',
+        'amount': 123.45, 'note': 'v2 ledger', 'date': '2026-10-03T12:30:00.000',
+        'icon': '🍜', 'sourceId': null,
+      });
+      await old.insert('debt_persons', {
+        'id': 'person-v2', 'name': 'Rahim', 'phone': '017', 'imagePath': null,
+      });
+      await old.insert('debt_transactions', {
+        'id': 'legacy-debt', 'personId': 'person-v2', 'amount': 987.65,
+        'type': 'gave', 'date': '2026-10-04T08:15:00.000', 'note': 'v2 debt',
+      });
+      await old.close();
+
+      final db = await DatabaseHelper.openAtPath(path);
+      DatabaseHelper.useDatabaseForTesting(db);
+
+      final ledger = (await db.query('transactions')).single;
+      expect(ledger['amount'], 123.45);
+      expect(ledger['amountPaise'], 12345);
+      expect(ledger['sourceId'], isNull);
+      expect(ledger['note'], 'v2 ledger');
+      expect(ledger['date'], '2026-10-03T12:30:00.000');
+
+      final debt = (await db.query('debt_transactions')).single;
+      expect(debt['amount'], 987.65);
+      expect(debt['amountPaise'], 98765);
+      expect(debt['personId'], 'person-v2');
+      expect(debt['note'], 'v2 debt');
+
+      expect((await db.rawQuery('PRAGMA user_version')).single.values.single, 3);
+      expect((await db.rawQuery('PRAGMA foreign_keys')).single.values.single, 1);
+      await db.close();
+      dir.deleteSync(recursive: true);
+    });
+  });
+
   group('schema migration v1 -> v3', () {
     test('existing transactions survive and new structures exist', () async {
       final dir = Directory.systemTemp.createTempSync('ff_mig');
