@@ -190,7 +190,10 @@ class DashboardScreen extends ConsumerWidget {
                                 builder: (_) => const SearchScreen(),
                               ),
                             ),
-                            child: Container(
+                            child: Semantics(
+                              button: true,
+                              label: 'লেনদেন খুঁজুন',
+                              child: Container(
                               width: 40,
                               height: 40,
                               decoration: BoxDecoration(
@@ -206,6 +209,7 @@ class DashboardScreen extends ConsumerWidget {
                                 size: 20,
                               ),
                             ),
+                            ),
                           ),
                           const SizedBox(width: 8),
                           GestureDetector(
@@ -215,7 +219,10 @@ class DashboardScreen extends ConsumerWidget {
                                 builder: (_) => const ProfileScreen(),
                               ),
                             ),
-                            child: profile.photoPath != null
+                            child: Semantics(
+                              button: true,
+                              label: 'প্রোফাইল খুলুন',
+                              child: profile.photoPath != null
                                 ? CircleAvatar(
                                     radius: 20,
                                     backgroundImage:
@@ -234,6 +241,7 @@ class DashboardScreen extends ConsumerWidget {
                                       size: 20,
                                     ),
                                   ),
+                              ),
                           ),
                         ],
                       ),
@@ -276,7 +284,11 @@ class DashboardScreen extends ConsumerWidget {
                                   : Colors.white.withValues(alpha: 0.08),
                             ),
                           ),
-                          child: Text(
+                          child: Semantics(
+                            button: true,
+                            selected: isSel,
+                            label: '${months[i]} মাস',
+                            child: Text(
                             months[i],
                             style: TextStyle(
                               color: isSel
@@ -287,6 +299,7 @@ class DashboardScreen extends ConsumerWidget {
                                   ? FontWeight.w800
                                   : FontWeight.w500,
                             ),
+                          ),
                           ),
                         ),
                       );
