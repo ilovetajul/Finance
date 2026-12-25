@@ -230,11 +230,15 @@ class DebtManagementScreen extends ConsumerWidget {
                                 ),
                               ),
                               SizedBox(width: 8),
-                              Text(
-                                'দেনা-পাওনার হিসাব লোড হচ্ছে…',
-                                style: TextStyle(
-                                  color: AppColors.textMuted,
-                                  fontSize: 12,
+                              Expanded(
+                                child: Text(
+                                  'দেনা-পাওনার হিসাব লোড হচ্ছে…',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: AppColors.textMuted,
+                                    fontSize: 12,
+                                  ),
                                 ),
                               ),
                             ],
