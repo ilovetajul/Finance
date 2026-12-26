@@ -11,17 +11,157 @@ import '../../../core/money.dart';
 import '../../../data/local/database_helper.dart' show PersonDeletionSummary;
 import '../../providers/debt_provider.dart';
 import '../../../domain/models/debt_model.dart';
+ 
+class _DebtLoadingState extends StatelessWidget {
+  final String message;
+  const _DebtLoadingState({required this.message});
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const CircularProgressIndicator(
+              color: AppColors.gold,
+              strokeWidth: 2.5,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppColors.textMuted),
+            ),
+          ],
+        ),
+      );
+}
+
+class _DebtErrorState extends StatelessWidget {
+  final String message;
+  final VoidCallback onRetry;
+  const _DebtErrorState({required this.message, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.error_outline_rounded,
+                color: AppColors.rose,
+                size: 40,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: AppColors.textPrimary),
+              ),
+              const SizedBox(height: 12),
+              TextButton.icon(
+                onPressed: onRetry,
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('আবার চেষ্টা করুন'),
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
+class _DebtRetryBanner extends StatelessWidget {
+  final String message;
+  final VoidCallback onRetry;
+  const _DebtRetryBanner({required this.message, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: AppColors.rose.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.rose.withValues(alpha: 0.2)),
+        ),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.warning_amber_rounded,
+              color: AppColors.rose,
+              size: 18,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                message,
+                style: const TextStyle(
+                  color: AppColors.textMuted,
+                  fontSize: 11,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: onRetry,
+              child: const Text('Retry'),
+            ),
+          ],
+        ),
+      );
+}
+
 
 // ══════════════════════════════════════════════════════════════════
 // 1.  DEBT MANAGEMENT SCREEN  (person list)
 // ══════════════════════════════════════════════════════════════════
+class _DebtSummaryAmount extends StatelessWidget {
+  final String label;
+  final double amount;
+  final Color color;
+  const _DebtSummaryAmount({
+    required this.label,
+    required this.amount,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              color: AppColors.textMuted,
+              fontSize: 11,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            '৳${amount.toStringAsFixed(0)}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: color,
+              fontSize: 19,
+              fontWeight: FontWeight.w800,
+              fontFamily: 'NotoSansBengali',
+            ),
+          ),
+        ],
+      );
+}
+
 class DebtManagementScreen extends ConsumerWidget {
   const DebtManagementScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final persons  = ref.watch(debtPersonsProvider);
-    final totalNet = ref.watch(totalOwedToMeProvider);
+    final persons = ref.watch(debtPersonsProvider);
+    final personsLoadStatus = ref.watch(debtPersonsLoadStatusProvider);
+    final debtLoadStatus = ref.watch(debtTransactionsLoadStatusProvider);
+    final totalReceivable = ref.watch(totalReceivableProvider);
+    final totalPayable = ref.watch(totalPayableProvider);
 
     return Scaffold(
       backgroundColor: AppColors.bg,
@@ -35,13 +175,14 @@ class DebtManagementScreen extends ConsumerWidget {
           'দেনা-পাওনা',
           style: TextStyle(
             color: AppColors.textPrimary,
-            fontFamily: 'Syne',
+            fontFamily: 'NotoSansBengali',
             fontWeight: FontWeight.w700,
             fontSize: 18,
           ),
         ),
       ),
       floatingActionButton: FloatingActionButton(
+        tooltip: 'ব্যক্তি যোগ করুন',
         onPressed: () => _addPersonDialog(context, ref),
         backgroundColor: AppColors.gold,
         child: const Icon(Icons.person_add_rounded, color: Color(0xFF0A0E1A)),
@@ -63,6 +204,7 @@ class DebtManagementScreen extends ConsumerWidget {
                 border: Border.all(color: AppColors.gold.withValues(alpha: 0.2)),
               ),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Expanded(
                     child: Column(
@@ -70,33 +212,78 @@ class DebtManagementScreen extends ConsumerWidget {
                       children: [
                         const Text(
                           'সার্বিক হিসাব',
-                          style: TextStyle(color: AppColors.textMuted, fontSize: 12),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          totalNet > 0
-                              ? 'তোমার পাওনা আছে'
-                              : totalNet < 0
-                                  ? 'তোমার দেনা আছে'
-                                  : 'হিসাব সমান',
                           style: TextStyle(
-                            color: totalNet >= 0 ? AppColors.teal : AppColors.rose,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
+                            color: AppColors.textMuted,
+                            fontSize: 12,
                           ),
                         ),
-                        Text(
-                          '৳${totalNet.abs().toStringAsFixed(0)}',
-                          style: TextStyle(
-                            color: totalNet >= 0 ? AppColors.teal : AppColors.rose,
-                            fontSize: 26,
-                            fontWeight: FontWeight.w800,
-                            fontFamily: 'Syne',
+                        const SizedBox(height: 8),
+                        if (debtLoadStatus == DebtLoadStatus.loading)
+                          const Row(
+                            children: [
+                              SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  color: AppColors.gold,
+                                  strokeWidth: 2,
+                                ),
+                              ),
+                              SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'দেনা-পাওনার হিসাব লোড হচ্ছে…',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: AppColors.textMuted,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          )
+                        else if (debtLoadStatus == DebtLoadStatus.error)
+                          Row(
+                            children: [
+                              const Expanded(
+                                child: Text(
+                                  'হিসাব লোড করা যায়নি।',
+                                  style: TextStyle(
+                                    color: AppColors.rose,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: () => ref
+                                    .read(debtTransactionsProvider.notifier)
+                                    .reload(),
+                                child: const Text('Retry'),
+                              ),
+                            ],
+                          )
+                        else
+                          Wrap(
+                            spacing: 18,
+                            runSpacing: 8,
+                            children: [
+                              _DebtSummaryAmount(
+                                label: 'পাওনা',
+                                amount: totalReceivable,
+                                color: AppColors.teal,
+                              ),
+                              _DebtSummaryAmount(
+                                label: 'দেনা',
+                                amount: totalPayable,
+                                color: AppColors.rose,
+                              ),
+                            ],
                           ),
-                        ),
                       ],
                     ),
                   ),
+                  const SizedBox(width: 10),
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
@@ -112,136 +299,196 @@ class DebtManagementScreen extends ConsumerWidget {
           const SizedBox(height: 8),
 
           // ── Person list ───────────────────────────────────────
-          persons.isEmpty
-              ? Expanded(
-                  child: Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Text('🤝', style: TextStyle(fontSize: 56)),
-                        const SizedBox(height: 16),
-                        const Text(
-                          'কোনো মানুষ নেই',
-                          style: TextStyle(color: AppColors.textMuted, fontSize: 15),
+          Expanded(
+            child: persons.isEmpty
+                ? personsLoadStatus == DebtLoadStatus.loading
+                    ? const _DebtLoadingState(
+                        message: 'ব্যক্তির তালিকা লোড হচ্ছে…',
+                      )
+                    : personsLoadStatus == DebtLoadStatus.error
+                        ? _DebtErrorState(
+                            message: 'ব্যক্তির তালিকা লোড করা যায়নি।',
+                            onRetry: () =>
+                                ref.read(debtPersonsProvider.notifier).reload(),
+                          )
+                        : const Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text('🤝', style: TextStyle(fontSize: 56)),
+                                SizedBox(height: 16),
+                                Text(
+                                  'কোনো মানুষ নেই',
+                                  style: TextStyle(
+                                    color: AppColors.textMuted,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                                SizedBox(height: 8),
+                                Text(
+                                  '+ বাটন চাপো',
+                                  style: TextStyle(
+                                    color: AppColors.gold,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                : Column(
+                    children: [
+                      if (personsLoadStatus == DebtLoadStatus.loading)
+                        const LinearProgressIndicator(
+                          minHeight: 2,
+                          color: AppColors.gold,
+                          backgroundColor: AppColors.surface,
                         ),
-                        const SizedBox(height: 8),
-                        Text(
-                          '+ বাটন চাপো',
-                          style: TextStyle(
-                            color: AppColors.gold.withValues(alpha: 0.7),
-                            fontSize: 13,
-                          ),
+                      if (personsLoadStatus == DebtLoadStatus.error)
+                        _DebtRetryBanner(
+                          message: 'ব্যক্তির তালিকা আপডেট করা যায়নি।',
+                          onRetry: () =>
+                              ref.read(debtPersonsProvider.notifier).reload(),
                         ),
-                      ],
-                    ),
-                  ),
-                )
-              : Expanded(
-                  child: ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 80),
-                    itemCount: persons.length,
-                    itemBuilder: (context, i) {
-                      final person = persons[i];
-                      final net = ref.watch(personNetProvider(person.id));
-                      return GestureDetector(
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => PersonLedgerScreen(person: person),
-                          ),
-                        ),
-                        onLongPress: () => _deletePersonDialog(context, ref, person),
-                        child: Container(
-                          margin: const EdgeInsets.only(bottom: 10),
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF141C2E),
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
-                          ),
-                          child: Row(
-                            children: [
-                              person.imagePath != null
-                                  ? CircleAvatar(
-                                      radius: 26,
-                                      backgroundImage: FileImage(File(person.imagePath!)),
-                                    )
-                                  : CircleAvatar(
-                                      radius: 26,
-                                      backgroundColor: AppColors.purple.withValues(alpha: 0.2),
-                                      child: Text(
-                                        person.name.isNotEmpty
-                                            ? person.name[0].toUpperCase()
-                                            : '?',
-                                        style: const TextStyle(
-                                          color: AppColors.purple,
-                                          fontSize: 20,
-                                          fontWeight: FontWeight.w800,
+                      Expanded(
+                        child: ListView.builder(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 80),
+                          itemCount: persons.length,
+                          itemBuilder: (context, i) {
+                            final person = persons[i];
+                            final net = ref.watch(personNetProvider(person.id));
+                            return Semantics(
+                              button: true,
+                              label: '${person.name}, ${net.abs().toStringAsFixed(0)} টাকা, ${net > 0 ? 'পাওনা' : net < 0 ? 'দেনা' : 'সমান'}',
+                              hint: 'হিসাব দেখতে ট্যাপ করুন। মুছতে চেপে ধরে রাখুন।',
+                              child: GestureDetector(
+                                onTap: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        PersonLedgerScreen(person: person),
+                                  ),
+                                ),
+                                onLongPress: () =>
+                                    _deletePersonDialog(context, ref, person),
+                                child: Container(
+                                  margin: const EdgeInsets.only(bottom: 10),
+                                  padding: const EdgeInsets.all(16),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF141C2E),
+                                    borderRadius: BorderRadius.circular(18),
+                                    border: Border.all(
+                                      color: Colors.white.withValues(alpha: 0.06),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      person.imagePath != null
+                                          ? CircleAvatar(
+                                              radius: 26,
+                                              backgroundImage:
+                                                  FileImage(File(person.imagePath!)),
+                                            )
+                                          : CircleAvatar(
+                                              radius: 26,
+                                              backgroundColor: AppColors.purple
+                                                  .withValues(alpha: 0.2),
+                                              child: Text(
+                                                person.name.isNotEmpty
+                                                    ? person.name[0].toUpperCase()
+                                                    : '?',
+                                                style: const TextStyle(
+                                                  color: AppColors.purple,
+                                                  fontSize: 20,
+                                                  fontWeight: FontWeight.w800,
+                                                ),
+                                              ),
+                                            ),
+                                      const SizedBox(width: 14),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              person.name,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                color: AppColors.textPrimary,
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                            if (person.phone.isNotEmpty)
+                                              Text(
+                                                person.phone,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  color: AppColors.textMuted,
+                                                  fontSize: 12,
+                                                ),
+                                              ),
+                                          ],
                                         ),
                                       ),
-                                    ),
-                              const SizedBox(width: 14),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      person.name,
-                                      style: const TextStyle(
-                                        color: AppColors.textPrimary,
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w700,
+                                      const SizedBox(width: 8),
+                                      Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.end,
+                                        children: [
+                                          Text(
+                                            net == 0
+                                                ? 'সমান'
+                                                : net > 0
+                                                    ? 'পাওনা'
+                                                    : 'দেনা',
+                                            style: TextStyle(
+                                              color: net >= 0
+                                                  ? AppColors.teal
+                                                  : AppColors.rose,
+                                              fontSize: 11,
+                                            ),
+                                          ),
+                                          ConstrainedBox(
+                                            constraints: const BoxConstraints(
+                                              maxWidth: 112,
+                                            ),
+                                            child: FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              alignment: Alignment.centerRight,
+                                              child: Text(
+                                                '৳${net.abs().toStringAsFixed(0)}',
+                                                style: TextStyle(
+                                                  color: net >= 0
+                                                      ? AppColors.teal
+                                                      : AppColors.rose,
+                                                  fontSize: 16,
+                                                  fontWeight: FontWeight.w800,
+                                                  fontFamily: 'NotoSansBengali',
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                    ),
-                                    if (person.phone.isNotEmpty)
-                                      Text(
-                                        person.phone,
-                                        style: const TextStyle(
-                                          color: AppColors.textMuted,
-                                          fontSize: 12,
-                                        ),
+                                      const SizedBox(width: 8),
+                                      const Icon(
+                                        Icons.chevron_right_rounded,
+                                        color: AppColors.textDim,
+                                        size: 18,
                                       ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  Text(
-                                    net == 0
-                                        ? 'সমান'
-                                        : net > 0
-                                            ? 'পাওনা'
-                                            : 'দেনা',
-                                    style: TextStyle(
-                                      color: net >= 0 ? AppColors.teal : AppColors.rose,
-                                      fontSize: 11,
-                                    ),
-                                  ),
-                                  Text(
-                                    '৳${net.abs().toStringAsFixed(0)}',
-                                    style: TextStyle(
-                                      color: net >= 0 ? AppColors.teal : AppColors.rose,
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w800,
-                                      fontFamily: 'Syne',
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(width: 8),
-                              const Icon(
-                                Icons.chevron_right_rounded,
-                                color: AppColors.textDim,
-                                size: 18,
-                              ),
-                            ],
-                          ),
+                            );
+                          },
                         ),
-                      );
-                    },
+                      ),
+                    ],
                   ),
-                ),
+          ),
         ],
       ),
     );
@@ -267,7 +514,7 @@ class DebtManagementScreen extends ConsumerWidget {
                 'নতুন মানুষ যোগ করো',
                 style: TextStyle(
                   color: AppColors.textPrimary,
-                  fontFamily: 'Syne',
+                  fontFamily: 'NotoSansBengali',
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -422,7 +669,7 @@ class DebtManagementScreen extends ConsumerWidget {
             'Delete করবে?',
             style: TextStyle(
               color: AppColors.textPrimary,
-              fontFamily: 'Syne',
+              fontFamily: 'NotoSansBengali',
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -517,6 +764,7 @@ class PersonLedgerScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(debtTransactionsProvider);
+    final debtLoadStatus = ref.watch(debtTransactionsLoadStatusProvider);
     final txs = ref.read(debtTransactionsProvider.notifier).forPerson(person.id);
     final net = ref.watch(personNetProvider(person.id));
 
@@ -552,7 +800,7 @@ class PersonLedgerScreen extends ConsumerWidget {
               person.name,
               style: const TextStyle(
                 color: AppColors.textPrimary,
-                fontFamily: 'Syne',
+                fontFamily: 'NotoSansBengali',
                 fontWeight: FontWeight.w700,
                 fontSize: 17,
               ),
@@ -591,31 +839,53 @@ class PersonLedgerScreen extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          net > 0
-                              ? '${person.name} এর কাছে পাওনা'
-                              : net < 0
-                                  ? '${person.name} কে দেনা'
-                                  : 'হিসাব সমান',
-                          style: TextStyle(
-                            color: net >= 0 ? AppColors.teal : AppColors.rose,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
+                        if (txs.isEmpty &&
+                            debtLoadStatus == DebtLoadStatus.loading)
+                          const Text(
+                            'লেনদেন লোড হচ্ছে…',
+                            style: TextStyle(color: AppColors.textMuted),
+                          )
+                        else if (txs.isEmpty &&
+                            debtLoadStatus == DebtLoadStatus.error)
+                          TextButton(
+                            onPressed: () => ref
+                                .read(debtTransactionsProvider.notifier)
+                                .reload(),
+                            child: const Text('হিসাব লোড হয়নি · Retry'),
+                          )
+                        else ...[
+                          Text(
+                            net > 0
+                                ? '${person.name} এর কাছে পাওনা'
+                                : net < 0
+                                    ? '${person.name} কে দেনা'
+                                    : 'হিসাব সমান',
+                            style: TextStyle(
+                              color: net >= 0 ? AppColors.teal : AppColors.rose,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '৳${net.abs().toStringAsFixed(0)}',
-                          style: TextStyle(
-                            color: net >= 0 ? AppColors.teal : AppColors.rose,
-                            fontSize: 30,
-                            fontWeight: FontWeight.w800,
-                            fontFamily: 'Syne',
+                          const SizedBox(height: 4),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              '৳${net.abs().toStringAsFixed(0)}',
+                              style: TextStyle(
+                                color: net >= 0 ? AppColors.teal : AppColors.rose,
+                                fontSize: 30,
+                                fontWeight: FontWeight.w800,
+                                fontFamily: 'NotoSansBengali',
+                              ),
+                            ),
                           ),
-                        ),
+                        ],
                         if (person.phone.isNotEmpty)
                           Text(
                             person.phone,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: AppColors.textMuted,
                               fontSize: 12,
@@ -630,26 +900,56 @@ class PersonLedgerScreen extends ConsumerWidget {
             ),
           ),
 
+          if (txs.isNotEmpty &&
+              debtLoadStatus == DebtLoadStatus.loading)
+            const LinearProgressIndicator(
+              minHeight: 2,
+              color: AppColors.gold,
+              backgroundColor: AppColors.surface,
+            ),
+          if (txs.isNotEmpty && debtLoadStatus == DebtLoadStatus.error)
+            _DebtRetryBanner(
+              message: 'লেনদেন আপডেট করা যায়নি। সর্বশেষ সংরক্ষিত তথ্য দেখানো হচ্ছে।',
+              onRetry: () =>
+                  ref.read(debtTransactionsProvider.notifier).reload(),
+            ),
           // ── Transaction list ───────────────────────────────────
           txs.isEmpty
-              ? const Expanded(
-                  child: Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text('📋', style: TextStyle(fontSize: 48)),
-                        SizedBox(height: 12),
-                        Text(
-                          'কোনো লেনদেন নেই',
-                          style: TextStyle(color: AppColors.textMuted, fontSize: 14),
-                        ),
-                        Text(
-                          'নিচে + বাটন চাপো',
-                          style: TextStyle(color: AppColors.textDim, fontSize: 12),
-                        ),
-                      ],
-                    ),
-                  ),
+              ? Expanded(
+                  child: debtLoadStatus == DebtLoadStatus.loading
+                      ? const _DebtLoadingState(
+                          message: 'লেনদেন লোড হচ্ছে…',
+                        )
+                      : debtLoadStatus == DebtLoadStatus.error
+                          ? _DebtErrorState(
+                              message: 'লেনদেন লোড করা যায়নি।',
+                              onRetry: () => ref
+                                  .read(debtTransactionsProvider.notifier)
+                                  .reload(),
+                            )
+                          : const Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text('📋', style: TextStyle(fontSize: 48)),
+                                  SizedBox(height: 12),
+                                  Text(
+                                    'কোনো লেনদেন নেই',
+                                    style: TextStyle(
+                                      color: AppColors.textMuted,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                  Text(
+                                    'নিচে + বাটন চাপো',
+                                    style: TextStyle(
+                                      color: AppColors.textDim,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                 )
               : Expanded(
                   child: ListView.builder(
@@ -675,7 +975,7 @@ class PersonLedgerScreen extends ConsumerWidget {
                                   'Delete করবে?',
                                   style: TextStyle(
                                     color: AppColors.textPrimary,
-                                    fontFamily: 'Syne',
+                                    fontFamily: 'NotoSansBengali',
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
@@ -804,7 +1104,7 @@ class PersonLedgerScreen extends ConsumerWidget {
                                   color: isGave ? AppColors.rose : AppColors.teal,
                                   fontSize: 15,
                                   fontWeight: FontWeight.w800,
-                                  fontFamily: 'Syne',
+                                  fontFamily: 'NotoSansBengali',
                                 ),
                               ),
                             ],
@@ -867,7 +1167,7 @@ class PersonLedgerScreen extends ConsumerWidget {
                         color: AppColors.textPrimary,
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
-                        fontFamily: 'Syne',
+                        fontFamily: 'NotoSansBengali',
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -920,14 +1220,14 @@ class PersonLedgerScreen extends ConsumerWidget {
                         color: AppColors.textPrimary,
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
-                        fontFamily: 'Syne',
+                        fontFamily: 'NotoSansBengali',
                       ),
                       decoration: InputDecoration(
                         hintText: '০.০০',
                         hintStyle: const TextStyle(
                           color: AppColors.textDim,
                           fontSize: 20,
-                          fontFamily: 'Syne',
+                          fontFamily: 'NotoSansBengali',
                         ),
                         prefixText: '৳ ',
                         prefixStyle: const TextStyle(
@@ -1176,7 +1476,7 @@ class PersonLedgerScreen extends ConsumerWidget {
                             color: Color(0xFF0A0E1A),
                             fontSize: 16,
                             fontWeight: FontWeight.w800,
-                            fontFamily: 'Syne',
+                            fontFamily: 'NotoSansBengali',
                           ),
                         ),
                       ),

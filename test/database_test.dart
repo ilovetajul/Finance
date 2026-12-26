@@ -34,6 +34,106 @@ void main() {
       expect((await h.getAllTransactions()).map((t) => t.id), ['b']);
     });
 
+    test('duplicate ledger IDs are rejected without replacing existing financial rows', () async {
+      final h = await openTestDb();
+      await h.insertTransaction(tx('same', amount: 100));
+      await expectLater(
+        h.insertTransaction(tx('same', amount: 900)),
+        throwsA(anything),
+      );
+      final stored = (await h.getAllTransactions()).single;
+      expect(stored.id, 'same');
+      expect(stored.amount, 100);
+
+      await h.insertPerson(person('p1'));
+      await h.insertDebtTransaction(
+        dtx('d1', 'p1', DebtType.gave, 500),
+        mirror: tx('linked', amount: 500, sourceId: 'd1'),
+      );
+      await expectLater(
+        h.insertTransaction(tx('linked', amount: 999)),
+        throwsA(anything),
+      );
+      final linked = (await h.getAllTransactions())
+          .singleWhere((t) => t.id == 'linked');
+      expect(linked.amount, 500);
+      expect(linked.sourceId, 'd1');
+    });
+
+
+    test('concurrent ledger writes persist distinct rows and reject duplicate IDs safely', () async {
+      final h = await openTestDb();
+
+      // Independent writes started together must both survive.
+      await Future.wait([
+        h.insertTransaction(tx('parallel-a', amount: 125.25)),
+        h.insertTransaction(tx('parallel-b', amount: 275.50)),
+      ]);
+      final distinct = await h.getAllTransactions();
+      expect(distinct.map((t) => t.id).toSet(), {'parallel-a', 'parallel-b'});
+
+      // Competing writes for one primary key: exactly one may win, and the
+      // losing write must never replace the winner's financial amount.
+      final outcomes = await Future.wait([
+        () async {
+          try {
+            await h.insertTransaction(tx('parallel-duplicate', amount: 100));
+            return true;
+          } catch (_) {
+            return false;
+          }
+        }(),
+        () async {
+          try {
+            await h.insertTransaction(tx('parallel-duplicate', amount: 200));
+            return true;
+          } catch (_) {
+            return false;
+          }
+        }(),
+      ]);
+      expect(outcomes.where((inserted) => inserted).length, 1);
+      expect(outcomes.where((inserted) => !inserted).length, 1);
+      final duplicate = (await h.getAllTransactions())
+          .where((t) => t.id == 'parallel-duplicate').toList();
+      expect(duplicate.length, 1);
+      expect([100.0, 200.0], contains(duplicate.single.amount));
+    });
+    test('bulk ledger insert rejects duplicate IDs without replacing or partially inserting', () async {
+      final h = await openTestDb();
+      await h.insertTransaction(tx('existing', amount: 100));
+      await expectLater(
+        h.insertAll([
+          tx('new-row', amount: 200),
+          tx('existing', amount: 900),
+        ]),
+        throwsA(anything),
+      );
+      final stored = await h.getAllTransactions();
+      expect(stored.map((t) => t.id).toSet(), {'existing'});
+      expect(stored.single.amount, 100);
+    });
+
+    test('database write boundary rejects amounts outside supported range', () async {
+      final h = await openTestDb();
+      await expectLater(
+        h.insertTransaction(tx('too-large', amount: 1000000000)),
+        throwsA(isA<ArgumentError>()),
+      );
+      await expectLater(
+        h.insertTransaction(tx('negative', amount: -1)),
+        throwsA(isA<ArgumentError>()),
+      );
+      expect(await h.getAllTransactions(), isEmpty);
+
+      await h.insertPerson(person('p1'));
+      await expectLater(
+        h.insertDebtTransaction(dtx('bad-debt', 'p1', DebtType.gave, 1000000000)),
+        throwsA(isA<ArgumentError>()),
+      );
+      expect(await h.getAllDebtTransactions(), isEmpty);
+    });
+
     test('null note in database does not crash parsing', () async {
       final h = await openTestDb();
       final db = await h.database;
@@ -107,6 +207,29 @@ void main() {
       expect(await h.getAllTransactions(), isEmpty);
     });
 
+    test('database layer blocks direct edits and deletes of debt-linked ledger rows', () async {
+      final h = await openTestDb();
+      await h.insertPerson(person('p1'));
+      await h.insertDebtTransaction(
+        dtx('d1', 'p1', DebtType.gave, 500),
+        mirror: tx('linked-protected', amount: 500, sourceId: 'd1'),
+      );
+
+      await expectLater(
+        h.updateTransaction(tx('linked-protected', amount: 900)),
+        throwsA(isA<StateError>()),
+      );
+      await expectLater(
+        h.deleteTransaction('linked-protected'),
+        throwsA(isA<StateError>()),
+      );
+
+      final linked = (await h.getAllTransactions()).single;
+      expect(linked.amount, 500);
+      expect(linked.sourceId, 'd1');
+      expect((await h.getAllDebtTransactions()).single.id, 'd1');
+    });
+
     test('debt + mirror insert is atomic', () async {
       final h = await openTestDb();
       await h.insertPerson(person('p1'));
@@ -117,6 +240,89 @@ void main() {
               mirror: tx('dup', sourceId: 'd1')),
           throwsA(anything));
       expect(await h.getAllDebtTransactions(), isEmpty);
+    });
+  });
+
+  group('schema migration v2 -> v3', () {
+    test('existing ledger and debt amounts migrate to exact integer poisha', () async {
+      final dir = Directory.systemTemp.createTempSync('ff_v2_mig');
+      final path = p.join(dir.path, 'v2.db');
+      final old = await databaseFactory.openDatabase(path,
+          options: OpenDatabaseOptions(
+              version: 2,
+              onCreate: (db, v) async {
+                await db.execute('''
+                  CREATE TABLE transactions (
+                    id TEXT PRIMARY KEY, type TEXT NOT NULL,
+                    category TEXT NOT NULL, amount REAL NOT NULL,
+                    note TEXT, date TEXT NOT NULL, icon TEXT NOT NULL,
+                    sourceId TEXT
+                  )
+                ''');
+                await db.execute('''
+                  CREATE TABLE categories (
+                    id TEXT PRIMARY KEY, name TEXT NOT NULL,
+                    icon TEXT NOT NULL, type TEXT NOT NULL,
+                    position INTEGER NOT NULL DEFAULT 0
+                  )
+                ''');
+                await db.execute('''
+                  CREATE TABLE debt_persons (
+                    id TEXT PRIMARY KEY, name TEXT NOT NULL,
+                    phone TEXT NOT NULL DEFAULT '', imagePath TEXT
+                  )
+                ''');
+                await db.execute('''
+                  CREATE TABLE debt_transactions (
+                    id TEXT PRIMARY KEY, personId TEXT NOT NULL,
+                    amount REAL NOT NULL, type TEXT NOT NULL,
+                    date TEXT NOT NULL, note TEXT NOT NULL DEFAULT '',
+                    FOREIGN KEY (personId) REFERENCES debt_persons(id) ON DELETE CASCADE
+                  )
+                ''');
+                await db.execute('''
+                  CREATE TABLE app_meta (
+                    key TEXT PRIMARY KEY, value TEXT NOT NULL
+                  )
+                ''');
+                await db.execute('CREATE INDEX idx_tx_date ON transactions(date)');
+                await db.execute('CREATE INDEX idx_tx_source ON transactions(sourceId)');
+                await db.execute('CREATE INDEX idx_debt_tx_person ON debt_transactions(personId)');
+              }));
+      await old.insert('transactions', {
+        'id': 'legacy-ledger', 'type': 'expense', 'category': 'খাবার',
+        'amount': 123.45, 'note': 'v2 ledger', 'date': '2026-10-03T12:30:00.000',
+        'icon': '🍜', 'sourceId': null,
+      });
+      await old.insert('debt_persons', {
+        'id': 'person-v2', 'name': 'Rahim', 'phone': '017', 'imagePath': null,
+      });
+      await old.insert('debt_transactions', {
+        'id': 'legacy-debt', 'personId': 'person-v2', 'amount': 987.65,
+        'type': 'gave', 'date': '2026-10-04T08:15:00.000', 'note': 'v2 debt',
+      });
+      await old.close();
+
+      final db = await DatabaseHelper.openAtPath(path);
+      DatabaseHelper.useDatabaseForTesting(db);
+
+      final ledger = (await db.query('transactions')).single;
+      expect(ledger['amount'], 123.45);
+      expect(ledger['amountPaise'], 12345);
+      expect(ledger['sourceId'], isNull);
+      expect(ledger['note'], 'v2 ledger');
+      expect(ledger['date'], '2026-10-03T12:30:00.000');
+
+      final debt = (await db.query('debt_transactions')).single;
+      expect(debt['amount'], 987.65);
+      expect(debt['amountPaise'], 98765);
+      expect(debt['personId'], 'person-v2');
+      expect(debt['note'], 'v2 debt');
+
+      expect((await db.rawQuery('PRAGMA user_version')).single.values.single, 3);
+      expect((await db.rawQuery('PRAGMA foreign_keys')).single.values.single, 1);
+      await db.close();
+      dir.deleteSync(recursive: true);
     });
   });
 

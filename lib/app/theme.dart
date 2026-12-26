@@ -40,6 +40,7 @@ class AppTheme {
   static ThemeData get dark => ThemeData(
     useMaterial3: true,
     brightness: Brightness.dark,
+    fontFamily: 'NotoSansBengali',
     scaffoldBackgroundColor: AppColors.bg,
     colorScheme: const ColorScheme.dark(
       primary: AppColors.gold,
@@ -49,19 +50,19 @@ class AppTheme {
     textTheme: const TextTheme(
       displayLarge: TextStyle(
         fontSize: 32, fontWeight: FontWeight.w800,
-        color: AppColors.textPrimary, fontFamily: 'Syne',
+        color: AppColors.textPrimary, fontFamily: 'NotoSansBengali',
       ),
       displayMedium: TextStyle(
         fontSize: 24, fontWeight: FontWeight.w700,
-        color: AppColors.textPrimary, fontFamily: 'Syne',
+        color: AppColors.textPrimary, fontFamily: 'NotoSansBengali',
       ),
       titleLarge: TextStyle(
         fontSize: 18, fontWeight: FontWeight.w700,
-        color: AppColors.textPrimary, fontFamily: 'Syne',
+        color: AppColors.textPrimary, fontFamily: 'NotoSansBengali',
       ),
       titleMedium: TextStyle(
         fontSize: 15, fontWeight: FontWeight.w600,
-        color: AppColors.textPrimary, fontFamily: 'Syne',
+        color: AppColors.textPrimary, fontFamily: 'NotoSansBengali',
       ),
       bodyLarge: TextStyle(fontSize: 14, color: AppColors.textPrimary),
       bodyMedium: TextStyle(fontSize: 13, color: AppColors.textMuted),

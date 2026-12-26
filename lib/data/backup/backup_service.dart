@@ -25,6 +25,7 @@
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -33,6 +34,8 @@ import '../../core/app_info.dart';
 import '../../core/app_log.dart';
 import '../../core/money.dart';
 import '../local/database_helper.dart';
+import 'backup_encryption_service.dart';
+import '../security/secret_store.dart';
 
 enum RestoreMode { replace, merge }
 
@@ -150,10 +153,15 @@ class BackupService {
 
   final DatabaseHelper _helper;
   final Future<Directory> Function() _emergencyDir;
+  final SecretStore _secretStore;
 
-  BackupService({DatabaseHelper? helper, Future<Directory> Function()? emergencyDir})
-      : _helper = helper ?? DatabaseHelper.instance,
-        _emergencyDir = emergencyDir ?? _defaultEmergencyDir;
+  BackupService({
+    DatabaseHelper? helper,
+    Future<Directory> Function()? emergencyDir,
+    SecretStore? secretStore,
+  })  : _helper = helper ?? DatabaseHelper.instance,
+        _emergencyDir = emergencyDir ?? _defaultEmergencyDir,
+        _secretStore = secretStore ?? SecureSecretStore();
 
   static Future<Directory> _defaultEmergencyDir() async {
     final base = await getApplicationDocumentsDirectory();
@@ -205,6 +213,43 @@ class BackupService {
       },
       'settings': settings,
     });
+  }
+
+  /// Builds a portable encrypted backup. The password is supplied by the UI
+  /// and is deliberately never persisted by BackupService.
+  Future<String> buildEncryptedBackupJson({
+    required String password,
+    DateTime? now,
+  }) async {
+    final plaintext = await buildBackupJson(now: now);
+    return BackupEncryptionService().encrypt(plaintext, password);
+  }
+
+  /// Decodes either a new encrypted envelope or a supported legacy plaintext
+  /// backup. Decryption and parsing complete before any restore/database call.
+  Future<ParsedBackup> parseBackup(
+    String content, {
+    String? password,
+  }) async {
+    try {
+      final decoded = jsonDecode(content);
+      if (decoded is Map && decoded['format'] == 'financeflow-encrypted-backup') {
+        if (password == null || password.length < 8) {
+          throw BackupException('Encrypted backup খুলতে সঠিক backup password দিন।');
+        }
+        final plaintext = await BackupEncryptionService().decrypt(content, password);
+        return parse(plaintext);
+      }
+      // Existing v1/v2 plaintext backups remain readable for migration.
+      return parse(content);
+    } on BackupException {
+      rethrow;
+    } on BackupDecryptionException {
+      throw BackupException('Backup password সঠিক নয় অথবা ফাইলটি পরিবর্তিত হয়েছে।');
+    } catch (e, st) {
+      appLog('BackupService.parseBackup', e, st);
+      throw BackupException(Msg.invalid, e);
+    }
   }
 
   Future<bool> hasAnyData() async {
@@ -331,25 +376,45 @@ class BackupService {
   /// Writes a full backup of the CURRENT data to app storage and verifies it
   /// can be read back. Returns the file path.
   Future<String> createEmergencyBackup() async {
+    String? secretKey;
     try {
-      final json = await buildBackupJson();
-      parse(json); // must be a valid backup, or it is useless as a safety net
+      // Emergency snapshots are always encrypted with a random, device-local
+      // key held only in Android Keystore-backed secure storage.
+      final random = math.Random.secure();
+      final localPassword = base64Url.encode(
+        List<int>.generate(32, (_) => random.nextInt(256)),
+      );
+      final json = await buildEncryptedBackupJson(password: localPassword);
       final dir = await _emergencyDir();
       final now = DateTime.now();
       final secs = now.second.toString().padLeft(2, '0');
-      // seconds in the name so two restores in the same minute never overwrite
       final base = fileName(now, 'FinanceFlow_PreRestore').replaceAll('.json', '');
-      final file = File(p.join(dir.path, '${base}_$secs.json'));
+      final file = File(p.join(dir.path, '${base}_${secs}.json'));
+      secretKey = 'financeflow_emergency_${p.basename(file.path)}';
+      await _secretStore.write(secretKey, localPassword);
       await file.writeAsString(json, flush: true);
       if (await file.readAsString() != json) {
         throw const FileSystemException('verify');
       }
+      await parseBackup(json, password: localPassword);
       await _pruneEmergency(dir);
       return file.path;
     } catch (e, st) {
+      if (secretKey != null) {
+        try { await _secretStore.delete(secretKey); } catch (_) {}
+      }
       appLog('BackupService.createEmergencyBackup', e, st);
       throw BackupException(Msg.emergencyFailed, e);
     }
+  }
+
+  /// Validates a device-local emergency snapshot using its Keystore-held key.
+  Future<ParsedBackup> parseEmergencyBackup(String path) async {
+    final key = 'financeflow_emergency_${p.basename(path)}';
+    final password = await _secretStore.read(key);
+    if (password == null) throw BackupException(Msg.invalid);
+    final content = await File(path).readAsString();
+    return parseBackup(content, password: password);
   }
 
   Future<void> _pruneEmergency(Directory dir) async {
@@ -361,7 +426,11 @@ class BackupService {
           .toList()
         ..sort((a, b) => a.path.compareTo(b.path));
       while (files.length > 5) {
-        await files.removeAt(0).delete();
+        final removed = files.removeAt(0);
+        await removed.delete();
+        await _secretStore.delete(
+          'financeflow_emergency_${p.basename(removed.path)}',
+        );
       }
     } catch (_) {/* housekeeping only */}
   }
@@ -613,7 +682,9 @@ class BackupService {
     final v = m['amount'];
     if (v is! num) throw const FormatException('bad amount');
     final d = v.toDouble();
-    if (d.isNaN || d.isInfinite || d < 0) throw const FormatException('bad amount');
+    if (d.isNaN || d.isInfinite || d < 0 || d > Money.maxAmount) {
+      throw const FormatException('bad amount');
+    }
     return d;
   }
 

@@ -105,7 +105,8 @@ class _AddState extends ConsumerState<AddTransactionScreen> {
   @override
   Widget build(BuildContext context) {
     final allCats = ref.watch(categoriesProvider);
-    final cats    = allCats.where((c) => c.type == _type).toList();
+    final categoryLoadStatus = ref.watch(categoryLoadStatusProvider);
+    final cats = allCats.where((c) => c.type == _type).toList();
     final canSave = _amountCtrl.text.isNotEmpty && _selectedCat != null;
 
     return Scaffold(
@@ -118,7 +119,7 @@ class _AddState extends ConsumerState<AddTransactionScreen> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Add Transaction', style: TextStyle(color: AppColors.textPrimary, fontSize: 24, fontWeight: FontWeight.w800, fontFamily: 'Syne')),
+              Text('Add Transaction', style: TextStyle(color: AppColors.textPrimary, fontSize: 24, fontWeight: FontWeight.w800, fontFamily: 'NotoSansBengali')),
               Text('তোমার আয় বা খরচ লিখো', style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
             ])),
             GestureDetector(onTap: _openCalc,
@@ -132,9 +133,12 @@ class _AddState extends ConsumerState<AddTransactionScreen> {
             decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.04), borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.white.withValues(alpha: 0.06))),
             child: Row(children: [TransactionType.income, TransactionType.expense].map((t) {
               final isSel = _type == t;
-              return Expanded(child: GestureDetector(
-                onTap: () => setState(() { _type = t; _selectedCat = null; }),
-                child: AnimatedContainer(duration: const Duration(milliseconds: 250),
+              return Expanded(child: Semantics(
+                 button: true,
+                 selected: isSel,
+                 label: t == TransactionType.income ? 'আয়ের লেনদেন' : 'খরচের লেনদেন',
+                 onTap: () => setState(() { _type = t; _selectedCat = null; }),
+                 child: AnimatedContainer(duration: const Duration(milliseconds: 250),
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   decoration: BoxDecoration(gradient: isSel ? _grad : null, borderRadius: BorderRadius.circular(13)),
                   alignment: Alignment.center,
@@ -151,13 +155,13 @@ class _AddState extends ConsumerState<AddTransactionScreen> {
               const Text('পরিমাণ লিখো', style: TextStyle(color: AppColors.textMuted, fontSize: 12, fontWeight: FontWeight.w600)),
               const SizedBox(height: 12),
               Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Text('৳', style: TextStyle(color: _col, fontSize: 28, fontWeight: FontWeight.w800, fontFamily: 'Syne')),
+                Text('৳', style: TextStyle(color: _col, fontSize: 28, fontWeight: FontWeight.w800, fontFamily: 'NotoSansBengali')),
                 const SizedBox(width: 8),
                 Expanded(child: TextField(controller: _amountCtrl,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   textAlign: TextAlign.center, onChanged: (_) => setState(() {}),
-                  style: const TextStyle(color: AppColors.textPrimary, fontSize: 40, fontWeight: FontWeight.w800, letterSpacing: -1, fontFamily: 'Syne'),
-                  decoration: const InputDecoration(hintText: '0.00', hintStyle: TextStyle(color: AppColors.textDim, fontSize: 40, fontFamily: 'Syne'), border: InputBorder.none))),
+                  style: const TextStyle(color: AppColors.textPrimary, fontSize: 40, fontWeight: FontWeight.w800, letterSpacing: -1, fontFamily: 'NotoSansBengali'),
+                  decoration: const InputDecoration(hintText: '0.00', hintStyle: TextStyle(color: AppColors.textDim, fontSize: 40, fontFamily: 'NotoSansBengali'), border: InputBorder.none))),
               ]),
               const SizedBox(height: 8),
               Container(height: 2, decoration: BoxDecoration(gradient: _grad, borderRadius: BorderRadius.circular(1))),
@@ -166,18 +170,88 @@ class _AddState extends ConsumerState<AddTransactionScreen> {
           // Category
           const Text('Category বেছে নাও', style: TextStyle(color: AppColors.textMuted, fontSize: 12, fontWeight: FontWeight.w600)),
           const SizedBox(height: 10),
-          cats.isEmpty
-              ? Container(padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.04), borderRadius: BorderRadius.circular(16)),
-                  child: Center(child: Text('🏷️ Category ট্যাব থেকে যোগ করো', style: TextStyle(color: _col, fontSize: 13, fontWeight: FontWeight.w600))))
-              : GridView.builder(
+          cats.isEmpty &&
+                  categoryLoadStatus == CategoryLoadStatus.loading
+              ? Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.04),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          color: AppColors.gold,
+                          strokeWidth: 2,
+                        ),
+                      ),
+                      SizedBox(width: 12),
+                      Text(
+                        'Category লোড হচ্ছে…',
+                        style: TextStyle(color: AppColors.textMuted),
+                      ),
+                    ],
+                  ),
+                )
+              : cats.isEmpty &&
+                      categoryLoadStatus == CategoryLoadStatus.error
+                  ? Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: AppColors.rose.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: AppColors.rose.withValues(alpha: 0.2),
+                        ),
+                      ),
+                      child: Column(
+                        children: [
+                          const Text(
+                            'Category লোড করা যায়নি।',
+                            style: TextStyle(color: AppColors.textPrimary),
+                          ),
+                          TextButton(
+                            onPressed: () =>
+                                ref.read(categoriesProvider.notifier).load(),
+                            child: const Text('আবার চেষ্টা করুন'),
+                          ),
+                        ],
+                      ),
+                    )
+                  : cats.isEmpty
+                      ? Container(
+                          padding: const EdgeInsets.all(20),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.04),
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Center(
+                            child: Text(
+                              '🏷️ Category ট্যাব থেকে যোগ করো',
+                              style: TextStyle(
+                                color: _col,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        )
+                      : GridView.builder(
                   shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 4, mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 0.9),
                   itemCount: cats.length,
                   itemBuilder: (_, i) {
                     final cat = cats[i]; final sel = _selectedCat?.id == cat.id;
-                    return GestureDetector(onTap: () => setState(() => _selectedCat = cat),
-                      child: AnimatedContainer(duration: const Duration(milliseconds: 200),
+                    return Semantics(
+                       button: true,
+                       selected: sel,
+                       label: '${cat.name} Category',
+                       onTap: () => setState(() => _selectedCat = cat),
+                       child: AnimatedContainer(duration: const Duration(milliseconds: 200),
                         decoration: BoxDecoration(color: sel ? _col.withValues(alpha: 0.15) : Colors.white.withValues(alpha: 0.04),
                           border: Border.all(color: sel ? _col : Colors.white.withValues(alpha: 0.07), width: 1.5), borderRadius: BorderRadius.circular(14)),
                         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -201,9 +275,11 @@ class _AddState extends ConsumerState<AddTransactionScreen> {
           // Date
           const Text('Date', style: TextStyle(color: AppColors.textMuted, fontSize: 12, fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
-          GestureDetector(
-            onTap: () async {
-              final picked = await showDatePicker(context: context, initialDate: _date, firstDate: DateTime(2020), lastDate: DateTime.now(),
+          Semantics(
+             button: true,
+             label: 'তারিখ নির্বাচন করুন: ${_date.day}/${_date.month}/${_date.year}',
+             onTap: () async {
+               final picked = await showDatePicker(context: context, initialDate: _date, firstDate: DateTime(2020), lastDate: DateTime.now(),
                 builder: (ctx, child) => Theme(data: ThemeData.dark().copyWith(colorScheme: const ColorScheme.dark(primary: AppColors.gold)), child: child!));
               if (picked != null) setState(() => _date = picked);
             },
@@ -213,14 +289,18 @@ class _AddState extends ConsumerState<AddTransactionScreen> {
                 Text('${_date.day}/${_date.month}/${_date.year}', style: const TextStyle(color: AppColors.textPrimary, fontSize: 14))]))),
           const SizedBox(height: 28),
           // Save
-          GestureDetector(onTap: _saving ? null : _save,
-            child: AnimatedContainer(duration: const Duration(milliseconds: 300), width: double.infinity, height: 56,
+          Semantics(
+             button: true,
+             enabled: !_saving,
+             label: 'লেনদেন সংরক্ষণ',
+             onTap: _saving ? null : _save,
+             child: AnimatedContainer(duration: const Duration(milliseconds: 300), width: double.infinity, height: 56,
               decoration: BoxDecoration(gradient: canSave ? AppColors.gradGold : null, color: canSave ? null : Colors.white.withValues(alpha: 0.07), borderRadius: BorderRadius.circular(16),
                 boxShadow: canSave ? [BoxShadow(color: AppColors.gold.withValues(alpha: 0.35), blurRadius: 20, offset: const Offset(0, 6))] : null),
               alignment: Alignment.center,
               child: _saving ? const CircularProgressIndicator(color: Colors.white, strokeWidth: 2)
                   : Text(canSave ? 'Save Transaction ✓' : 'পরিমাণ ও Category দিন',
-                      style: TextStyle(color: canSave ? const Color(0xFF0A0E1A) : AppColors.textMuted, fontSize: 15, fontWeight: FontWeight.w800, fontFamily: 'Syne')))),
+                      style: TextStyle(color: canSave ? const Color(0xFF0A0E1A) : AppColors.textMuted, fontSize: 15, fontWeight: FontWeight.w800, fontFamily: 'NotoSansBengali')))),
           const SizedBox(height: 80),
         ]),
       )),
@@ -368,7 +448,7 @@ class _CalcState extends State<_CalcSheet> {
         child: Container(height: 64,
           decoration: BoxDecoration(color: bg ?? const Color(0xFF1E2A40), borderRadius: BorderRadius.circular(16)),
           alignment: Alignment.center,
-          child: Text(label, style: TextStyle(color: fg ?? AppColors.textPrimary, fontSize: 20, fontWeight: FontWeight.w700, fontFamily: 'Syne'))))));
+          child: Text(label, style: TextStyle(color: fg ?? AppColors.textPrimary, fontSize: 20, fontWeight: FontWeight.w700, fontFamily: 'NotoSansBengali'))))));
   }
 
   @override
@@ -381,7 +461,7 @@ class _CalcState extends State<_CalcSheet> {
         const SizedBox(height: 8),
         Padding(padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            const Text('🧮 Calculator', style: TextStyle(color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.w700, fontFamily: 'Syne')),
+            const Text('🧮 Calculator', style: TextStyle(color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.w700, fontFamily: 'NotoSansBengali')),
             GestureDetector(onTap: () => Navigator.pop(context),
               child: Container(padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(8)),
@@ -402,7 +482,7 @@ class _CalcState extends State<_CalcSheet> {
                   child: Text('= ${_fmt(_acc!)}', style: const TextStyle(color: AppColors.gold, fontSize: 13, fontWeight: FontWeight.w600))),
               // Current input / result
               Text(_display, textAlign: TextAlign.right,
-                style: const TextStyle(color: AppColors.textPrimary, fontSize: 36, fontWeight: FontWeight.w800, letterSpacing: -1, fontFamily: 'Syne')),
+                style: const TextStyle(color: AppColors.textPrimary, fontSize: 36, fontWeight: FontWeight.w800, letterSpacing: -1, fontFamily: 'NotoSansBengali')),
             ]))),
         const SizedBox(height: 8),
         Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
@@ -437,7 +517,7 @@ class _CalcState extends State<_CalcSheet> {
                     decoration: BoxDecoration(gradient: AppColors.gradGold, borderRadius: BorderRadius.circular(16),
                       boxShadow: [BoxShadow(color: AppColors.gold.withValues(alpha: 0.4), blurRadius: 12, offset: const Offset(0, 3))]),
                     alignment: Alignment.center,
-                    child: const Text('✓ Use', style: TextStyle(color: Color(0xFF0A0E1A), fontSize: 16, fontWeight: FontWeight.w800, fontFamily: 'Syne')))))),
+                    child: const Text('✓ Use', style: TextStyle(color: Color(0xFF0A0E1A), fontSize: 16, fontWeight: FontWeight.w800, fontFamily: 'NotoSansBengali')))))),
             ]),
           ])),
         const SizedBox(height: 8),

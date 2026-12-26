@@ -25,8 +25,62 @@ class DashboardScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final allTxs = ref.watch(transactionsProvider).maybeWhen(
-      data: (t) => t,
+    final transactionsState = ref.watch(transactionsProvider);
+    if (!transactionsState.hasValue && transactionsState.isLoading) {
+      return const Scaffold(
+        backgroundColor: AppColors.bg,
+        body: SafeArea(
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircularProgressIndicator(color: AppColors.gold),
+                SizedBox(height: 12),
+                Text(
+                  'লেনদেন লোড হচ্ছে…',
+                  style: TextStyle(color: AppColors.textMuted),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    if (!transactionsState.hasValue && transactionsState.hasError) {
+      return Scaffold(
+        backgroundColor: AppColors.bg,
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.error_outline_rounded,
+                    color: AppColors.rose,
+                    size: 42,
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'লেনদেন লোড করা যায়নি।',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: AppColors.textPrimary),
+                  ),
+                  const SizedBox(height: 12),
+                  ElevatedButton(
+                    onPressed: () => ref.invalidate(transactionsProvider),
+                    child: const Text('আবার চেষ্টা করুন'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    final allTxs = transactionsState.maybeWhen(
+      data: (transactions) => transactions,
       orElse: () => <Transaction>[],
     );
     final selectedMonth = ref.watch(selectedMonthProvider);
@@ -35,7 +89,9 @@ class DashboardScreen extends ConsumerWidget {
     final monthIncome = ref.watch(totalIncomeProvider);
     final monthExpense = ref.watch(totalExpenseProvider);
     final profile = ref.watch(profileProvider);
-    final totalDebtNet = ref.watch(totalOwedToMeProvider);
+    final debtLoadStatus = ref.watch(debtTransactionsLoadStatusProvider);
+    final totalReceivable = ref.watch(totalReceivableProvider);
+    final totalPayable = ref.watch(totalPayableProvider);
     final now = DateTime.now();
 
     final todayTxs = allTxs
@@ -98,28 +154,32 @@ class DashboardScreen extends ConsumerWidget {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${now.day}/${now.month}/${now.year}',
-                            style: const TextStyle(
-                              color: AppColors.textMuted,
-                              fontSize: 12,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${now.day}/${now.month}/${now.year}',
+                              style: const TextStyle(
+                                color: AppColors.textMuted,
+                                fontSize: 12,
+                              ),
                             ),
-                          ),
-                          Text(
-                            profile.name.isNotEmpty
-                                ? 'স্বাগতম, ${profile.name}!'
-                                : 'FinanceFlow',
-                            style: const TextStyle(
-                              color: AppColors.textPrimary,
-                              fontSize: 20,
-                              fontWeight: FontWeight.w800,
-                              fontFamily: 'Syne',
+                            Text(
+                              profile.name.isNotEmpty
+                                  ? 'স্বাগতম, ${profile.name}!'
+                                  : 'FinanceFlow',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: AppColors.textPrimary,
+                                fontSize: 20,
+                                fontWeight: FontWeight.w800,
+                                fontFamily: 'NotoSansBengali',
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                       Row(
                         children: [
@@ -130,7 +190,10 @@ class DashboardScreen extends ConsumerWidget {
                                 builder: (_) => const SearchScreen(),
                               ),
                             ),
-                            child: Container(
+                            child: Semantics(
+                              button: true,
+                              label: 'লেনদেন খুঁজুন',
+                              child: Container(
                               width: 40,
                               height: 40,
                               decoration: BoxDecoration(
@@ -146,6 +209,7 @@ class DashboardScreen extends ConsumerWidget {
                                 size: 20,
                               ),
                             ),
+                            ),
                           ),
                           const SizedBox(width: 8),
                           GestureDetector(
@@ -155,7 +219,10 @@ class DashboardScreen extends ConsumerWidget {
                                 builder: (_) => const ProfileScreen(),
                               ),
                             ),
-                            child: profile.photoPath != null
+                            child: Semantics(
+                              button: true,
+                              label: 'প্রোফাইল খুলুন',
+                              child: profile.photoPath != null
                                 ? CircleAvatar(
                                     radius: 20,
                                     backgroundImage:
@@ -174,6 +241,7 @@ class DashboardScreen extends ConsumerWidget {
                                       size: 20,
                                     ),
                                   ),
+                              ),
                           ),
                         ],
                       ),
@@ -216,7 +284,11 @@ class DashboardScreen extends ConsumerWidget {
                                   : Colors.white.withValues(alpha: 0.08),
                             ),
                           ),
-                          child: Text(
+                          child: Semantics(
+                            button: true,
+                            selected: isSel,
+                            label: '${months[i]} মাস',
+                            child: Text(
                             months[i],
                             style: TextStyle(
                               color: isSel
@@ -227,6 +299,7 @@ class DashboardScreen extends ConsumerWidget {
                                   ? FontWeight.w800
                                   : FontWeight.w500,
                             ),
+                          ),
                           ),
                         ),
                       );
@@ -272,14 +345,21 @@ class DashboardScreen extends ConsumerWidget {
                           tween: Tween(begin: 0, end: balance),
                           duration: const Duration(milliseconds: 1200),
                           curve: Curves.easeOutCubic,
-                          builder: (_, val, __) => Text(
-                            '৳${val.toStringAsFixed(0)}',
-                            style: const TextStyle(
-                              color: AppColors.textPrimary,
-                              fontSize: 32,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -1,
-                              fontFamily: 'Syne',
+                          builder: (_, val, __) => SizedBox(
+                            width: double.infinity,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                '৳${val.toStringAsFixed(0)}',
+                                style: const TextStyle(
+                                  color: AppColors.textPrimary,
+                                  fontSize: 32,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -1,
+                                  fontFamily: 'NotoSansBengali',
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -361,7 +441,7 @@ class DashboardScreen extends ConsumerWidget {
                                 color: AppColors.textPrimary,
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
-                                fontFamily: 'Syne',
+                                fontFamily: 'NotoSansBengali',
                               ),
                             ),
                             Container(
@@ -425,98 +505,137 @@ class DashboardScreen extends ConsumerWidget {
 
                 const SizedBox(height: 14),
 
-                // ── দেনা-পাওনা card ───────────────────────────────
+                // ── দেনা-পাওনা overview ─────────────────────────────
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: GestureDetector(
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const DebtManagementScreen(),
-                      ),
-                    ),
-                    child: Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF1A1040), Color(0xFF0D0A2E)],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(
-                          color: AppColors.purple.withValues(alpha: 0.3),
+                  child: Semantics(
+                    button: true,
+                    label: 'দেনা-পাওনা বিস্তারিত দেখুন',
+                    child: GestureDetector(
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const DebtManagementScreen(),
                         ),
                       ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 48,
-                            height: 48,
-                            decoration: BoxDecoration(
-                              color: AppColors.purple.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: AppColors.purple.withValues(alpha: 0.3),
-                              ),
-                            ),
-                            child: const Center(
-                              child: Text(
-                                '🤝',
-                                style: TextStyle(fontSize: 22),
-                              ),
-                            ),
+                      child: Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF1A1040), Color(0xFF0D0A2E)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
                           ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text(
-                                  'দেনা-পাওনা',
-                                  style: TextStyle(
-                                    color: AppColors.textPrimary,
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                    fontFamily: 'Syne',
-                                  ),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: AppColors.purple.withValues(alpha: 0.3),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 48,
+                              height: 48,
+                              decoration: BoxDecoration(
+                                color: AppColors.purple.withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: AppColors.purple.withValues(alpha: 0.3),
                                 ),
-                                Text(
-                                  totalDebtNet == 0
-                                      ? 'সব হিসাব সমান'
-                                      : totalDebtNet > 0
-                                          ? '৳${totalDebtNet.toStringAsFixed(0)} পাওনা আছে'
-                                          : '৳${totalDebtNet.abs().toStringAsFixed(0)} দেনা আছে',
-                                  style: TextStyle(
-                                    color: totalDebtNet >= 0
-                                        ? AppColors.teal
-                                        : AppColors.rose,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.purple.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Text(
-                              'বিস্তারিত →',
-                              style: TextStyle(
-                                color: AppColors.purple.withValues(alpha: 0.9),
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
+                              ),
+                              child: const Center(
+                                child: Text('🤝', style: TextStyle(fontSize: 22)),
                               ),
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'দেনা-পাওনা',
+                                    style: TextStyle(
+                                      color: AppColors.textPrimary,
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      fontFamily: 'NotoSansBengali',
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  if (debtLoadStatus == DebtLoadStatus.loading)
+                                    const Row(
+                                      children: [
+                                        SizedBox(
+                                          width: 14,
+                                          height: 14,
+                                          child: CircularProgressIndicator(
+                                            color: AppColors.purple,
+                                            strokeWidth: 2,
+                                          ),
+                                        ),
+                                        SizedBox(width: 8),
+                                        Text(
+                                          'হিসাব লোড হচ্ছে…',
+                                          style: TextStyle(
+                                            color: AppColors.textMuted,
+                                            fontSize: 11,
+                                          ),
+                                        ),
+                                      ],
+                                    )
+                                  else if (debtLoadStatus == DebtLoadStatus.error)
+                                    const Text(
+                                      'হিসাব লোড করা যায়নি · বিস্তারিত দেখুন',
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: AppColors.rose,
+                                        fontSize: 11,
+                                      ),
+                                    )
+                                  else if (totalReceivable == 0 &&
+                                      totalPayable == 0)
+                                    const Text(
+                                      'সব হিসাব সমান',
+                                      style: TextStyle(
+                                        color: AppColors.textMuted,
+                                        fontSize: 12,
+                                      ),
+                                    )
+                                  else
+                                    Wrap(
+                                      spacing: 14,
+                                      runSpacing: 4,
+                                      children: [
+                                        Text(
+                                          'পাওনা ৳${totalReceivable.toStringAsFixed(0)}',
+                                          style: const TextStyle(
+                                            color: AppColors.teal,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        Text(
+                                          'দেনা ৳${totalPayable.toStringAsFixed(0)}',
+                                          style: const TextStyle(
+                                            color: AppColors.rose,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            const Icon(
+                              Icons.chevron_right_rounded,
+                              color: AppColors.purple,
+                              size: 22,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -570,7 +689,7 @@ class DashboardScreen extends ConsumerWidget {
                           color: AppColors.textPrimary,
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
-                          fontFamily: 'Syne',
+                          fontFamily: 'NotoSansBengali',
                         ),
                       ),
                       GestureDetector(
@@ -691,7 +810,7 @@ class _TxTile extends ConsumerWidget {
                 'Delete করবে?',
                 style: TextStyle(
                   color: AppColors.textPrimary,
-                  fontFamily: 'Syne',
+                  fontFamily: 'NotoSansBengali',
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -798,7 +917,7 @@ class _TxTile extends ConsumerWidget {
                   color: isIncome ? AppColors.teal : AppColors.rose,
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
-                  fontFamily: 'Syne',
+                  fontFamily: 'NotoSansBengali',
                 ),
               ),
             ],
@@ -860,12 +979,16 @@ class _SummaryCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 4),
-                Text(
-                  _f(income),
-                  style: const TextStyle(
-                    color: AppColors.teal,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
+                Expanded(
+                  child: Text(
+                    _f(income),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: AppColors.teal,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ],
@@ -882,12 +1005,16 @@ class _SummaryCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 4),
-                Text(
-                  _f(expense),
-                  style: const TextStyle(
-                    color: AppColors.rose,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
+                Expanded(
+                  child: Text(
+                    _f(expense),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: AppColors.rose,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ],
@@ -925,13 +1052,19 @@ class _LastMonthItem extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 4),
-        Text(
-          isCount ? '${value.toInt()} টি' : '৳${value.toStringAsFixed(0)}',
-          style: TextStyle(
-            color: color,
-            fontSize: 13,
-            fontWeight: FontWeight.w800,
-            fontFamily: 'Syne',
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              isCount ? '${value.toInt()} টি' : '৳${value.toStringAsFixed(0)}',
+              style: TextStyle(
+                color: color,
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                fontFamily: 'NotoSansBengali',
+              ),
+            ),
           ),
         ),
         Text(
@@ -991,13 +1124,17 @@ class _MiniStat extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 4),
-            Text(
-              value,
-              style: TextStyle(
-                color: color,
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                fontFamily: 'Syne',
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                value,
+                style: TextStyle(
+                  color: color,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  fontFamily: 'NotoSansBengali',
+                ),
               ),
             ),
           ],
@@ -1031,17 +1168,25 @@ class _StatCard extends StatelessWidget {
           children: [
             Text(icon, style: const TextStyle(fontSize: 18)),
             const SizedBox(height: 4),
-            Text(
-              value,
-              style: TextStyle(
-                color: color,
-                fontSize: 15,
-                fontWeight: FontWeight.w800,
-                fontFamily: 'Syne',
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  value,
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    fontFamily: 'NotoSansBengali',
+                  ),
+                ),
               ),
             ),
             Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 color: AppColors.textMuted,
                 fontSize: 10,

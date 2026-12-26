@@ -76,8 +76,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final allTxs = ref.watch(transactionsProvider).maybeWhen(
-      data: (t) => t,
+    final transactionsAsync = ref.watch(transactionsProvider);
+    final allTxs = transactionsAsync.maybeWhen(
+      data: (transactions) => transactions,
       orElse: () => <Transaction>[],
     );
     final categories = allTxs.map((t) => t.category).toSet().toList();
@@ -101,7 +102,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         title: const Text('Search & History',
           style: TextStyle(
             color: AppColors.textPrimary,
-            fontFamily: 'Syne', fontWeight: FontWeight.w700, fontSize: 18)),
+            fontFamily: 'NotoSansBengali', fontWeight: FontWeight.w700, fontSize: 18)),
       ),
       body: Column(
         children: [
@@ -148,7 +149,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               // Type filter
               ...['সব', 'আয়', 'খরচ'].map((t) => Padding(
                 padding: const EdgeInsets.only(right: 8),
-                child: GestureDetector(
+                child: Semantics(
+                  button: true,
+                  selected: _filterType == t,
+                  label: 'লেনদেনের ধরন: $t',
                   onTap: () => setState(() => _filterType = t),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
@@ -214,7 +218,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                           padding: EdgeInsets.all(16),
                           child: Text('Category বেছে নাও',
                             style: TextStyle(color: AppColors.textPrimary,
-                                fontFamily: 'Syne', fontWeight: FontWeight.w700))),
+                                fontFamily: 'NotoSansBengali', fontWeight: FontWeight.w700))),
                         ListTile(
                           title: const Text('সব Category',
                             style: TextStyle(color: AppColors.textPrimary)),
@@ -274,25 +278,73 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           // ── Result Summary ──
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(children: [
-              Text('${filtered.length} টি ফলাফল',
-                style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
-              const Spacer(),
-              Text('↑ ৳${totalIncome.toStringAsFixed(0)}',
-                style: const TextStyle(color: AppColors.teal,
-                    fontSize: 12, fontWeight: FontWeight.w600)),
-              const SizedBox(width: 12),
-              Text('↓ ৳${totalExpense.toStringAsFixed(0)}',
-                style: const TextStyle(color: AppColors.rose,
-                    fontSize: 12, fontWeight: FontWeight.w600)),
-            ]),
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 12,
+              runSpacing: 4,
+              children: [
+                Text(
+                  '${filtered.length} টি ফলাফল',
+                  style: const TextStyle(
+                    color: AppColors.textMuted,
+                    fontSize: 12,
+                  ),
+                ),
+                Text(
+                  '↑ ৳${totalIncome.toStringAsFixed(0)}',
+                  style: const TextStyle(
+                    color: AppColors.teal,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  '↓ ৳${totalExpense.toStringAsFixed(0)}',
+                  style: const TextStyle(
+                    color: AppColors.rose,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
           ),
 
           const SizedBox(height: 8),
 
           // ── Results ──
           Expanded(
-            child: filtered.isEmpty
+            child: transactionsAsync.when(
+              loading: () => const Center(
+                child: CircularProgressIndicator(color: AppColors.gold),
+              ),
+              error: (error, stackTrace) => Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.error_outline_rounded,
+                        color: AppColors.rose,
+                        size: 40,
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'লেনদেন লোড করা যায়নি।',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: AppColors.textPrimary),
+                      ),
+                      const SizedBox(height: 12),
+                      TextButton(
+                        onPressed: () => ref.invalidate(transactionsProvider),
+                        child: const Text('আবার চেষ্টা করুন'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              data: (_) => filtered.isEmpty
                 ? const Center(child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -364,7 +416,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                   style: TextStyle(
                                     color: isIncome ? AppColors.teal : AppColors.rose,
                                     fontSize: 14, fontWeight: FontWeight.w700,
-                                    fontFamily: 'Syne')),
+                                    fontFamily: 'NotoSansBengali')),
                                 const Text('ধরতে রাখো = Edit',
                                   style: TextStyle(color: AppColors.textDim, fontSize: 9)),
                               ]),
@@ -373,6 +425,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                         ),
                       );
                     }),
+            ),
           ),
         ],
       ),
@@ -391,7 +444,9 @@ class _DateChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Semantics(
+      button: true,
+      label: '${active ? 'নির্বাচিত ' : ''}${label} তারিখ নির্বাচন করুন',
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),

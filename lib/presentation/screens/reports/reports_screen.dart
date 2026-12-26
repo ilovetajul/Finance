@@ -6,6 +6,7 @@ import '../../../core/money.dart';
 import '../../../core/app_log.dart';
 import '../../../domain/models/transaction.dart';
 import '../../providers/transaction_provider.dart';
+import '../pdf_export/pdf_export_screen.dart';
 
 class ReportsScreen extends ConsumerWidget {
   const ReportsScreen({super.key});
@@ -52,9 +53,34 @@ class ReportsScreen extends ConsumerWidget {
           loading: () => const Center(
             child: CircularProgressIndicator(color: AppColors.gold)),
           error: (e, st) {
-          appLog('load', e, st);
-          return const Center(child: Text('ডেটা লোড করা যায়নি। অ্যাপ আবার চালু করে দেখুন।'));
-        },
+            appLog('Reports.load', e, st);
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.error_outline_rounded,
+                      color: AppColors.rose,
+                      size: 42,
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'রিপোর্টের ডেটা লোড করা যায়নি।',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: AppColors.textPrimary),
+                    ),
+                    const SizedBox(height: 12),
+                    TextButton(
+                      onPressed: () => ref.invalidate(transactionsProvider),
+                      child: const Text('আবার চেষ্টা করুন'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
           data: (transactions) {
             final monthTransactions = transactions.where((t) =>
                 t.date.year == selectedMonth.year &&
@@ -70,16 +96,38 @@ class ReportsScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
 
-                  // ── Header ──
-                  const Text('Reports',
-                    style: TextStyle(
-                      color: AppColors.textPrimary,
-                      fontSize: 24, fontWeight: FontWeight.w800,
-                      fontFamily: 'Syne',
-                    )),
-                  const Text('তোমার আর্থিক বিশ্লেষণ',
-                    style: TextStyle(
-                        color: AppColors.textMuted, fontSize: 13)),
+                  // ── Header and PDF export entry point ──
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Reports',
+                              style: TextStyle(
+                                color: AppColors.textPrimary,
+                                fontSize: 24, fontWeight: FontWeight.w800,
+                                fontFamily: 'NotoSansBengali',
+                              )),
+                            Text('তোমার আর্থিক বিশ্লেষণ',
+                              style: TextStyle(
+                                  color: AppColors.textMuted, fontSize: 13)),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'PDF রিপোর্ট তৈরি করুন',
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const PdfExportScreen(),
+                          ),
+                        ),
+                        icon: const Icon(Icons.picture_as_pdf_rounded,
+                            color: AppColors.gold, size: 26),
+                      ),
+                    ],
+                  ),
 
                   const SizedBox(height: 24),
 
@@ -132,7 +180,7 @@ class ReportsScreen extends ConsumerWidget {
                                 color: AppColors.gold,
                                 fontSize: 28,
                                 fontWeight: FontWeight.w800,
-                                fontFamily: 'Syne',
+                                fontFamily: 'NotoSansBengali',
                               ),
                             ),
                             Text(
@@ -169,7 +217,7 @@ class ReportsScreen extends ConsumerWidget {
                               color: AppColors.textPrimary,
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
-                              fontFamily: 'Syne',
+                              fontFamily: 'NotoSansBengali',
                             )),
                           const SizedBox(height: 20),
                           SizedBox(
@@ -266,7 +314,7 @@ class ReportsScreen extends ConsumerWidget {
                               color: AppColors.textPrimary,
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
-                              fontFamily: 'Syne',
+                              fontFamily: 'NotoSansBengali',
                             )),
                           const SizedBox(height: 16),
                           ...expByCategory.entries
@@ -301,7 +349,7 @@ class ReportsScreen extends ConsumerWidget {
                                           color: color,
                                           fontSize: 13,
                                           fontWeight: FontWeight.w700,
-                                          fontFamily: 'Syne',
+                                          fontFamily: 'NotoSansBengali',
                                         )),
                                       const SizedBox(width: 8),
                                       Text(
@@ -411,7 +459,7 @@ class _SummaryBox extends StatelessWidget {
             Text(value,
               style: TextStyle(
                 color: color, fontSize: 22,
-                fontWeight: FontWeight.w800, fontFamily: 'Syne',
+                fontWeight: FontWeight.w800, fontFamily: 'NotoSansBengali',
               )),
           ],
         ),

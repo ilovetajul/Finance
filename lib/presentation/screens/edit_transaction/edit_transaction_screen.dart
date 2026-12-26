@@ -123,7 +123,7 @@ class _EditTransactionScreenState
         title: const Text('Delete করবে?',
           style: TextStyle(
             color: AppColors.textPrimary,
-            fontFamily: 'Syne',
+            fontFamily: 'NotoSansBengali',
             fontWeight: FontWeight.w700,
           )),
         content: Text('"${widget.transaction.note}"',
@@ -165,6 +165,7 @@ class _EditTransactionScreenState
   @override
   Widget build(BuildContext context) {
     final allCategories = ref.watch(categoriesProvider);
+    final categoryLoadStatus = ref.watch(categoryLoadStatusProvider);
     final categories =
         allCategories.where((c) => c.type == _type).toList();
 
@@ -178,7 +179,7 @@ class _EditTransactionScreenState
           title: const Text('Edit Transaction',
             style: TextStyle(
               color: AppColors.textPrimary,
-              fontFamily: 'Syne',
+              fontFamily: 'NotoSansBengali',
               fontWeight: FontWeight.w700,
               fontSize: 18,
             )),
@@ -213,7 +214,7 @@ class _EditTransactionScreenState
         title: const Text('Edit Transaction',
           style: TextStyle(
             color: AppColors.textPrimary,
-            fontFamily: 'Syne',
+            fontFamily: 'NotoSansBengali',
             fontWeight: FontWeight.w700,
             fontSize: 18,
           )),
@@ -247,23 +248,32 @@ class _EditTransactionScreenState
                 Text(widget.transaction.icon,
                     style: const TextStyle(fontSize: 24)),
                 const SizedBox(width: 12),
-                Column(
-                  crossAxisAlignment:
-                      CrossAxisAlignment.start,
-                  children: [
-                    Text(widget.transaction.note,
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      )),
-                    Text(
-                      'আগের পরিমাণ: ৳${widget.transaction.amount.toStringAsFixed(0)}',
-                      style: const TextStyle(
-                          color: AppColors.gold,
-                          fontSize: 12)),
-                  ],
-                ),
+                Expanded(
+                 child: Column(
+                   crossAxisAlignment: CrossAxisAlignment.start,
+                   children: [
+                     Text(
+                       widget.transaction.note,
+                       maxLines: 2,
+                       overflow: TextOverflow.ellipsis,
+                       style: const TextStyle(
+                         color: AppColors.textPrimary,
+                         fontSize: 13,
+                         fontWeight: FontWeight.w600,
+                       ),
+                     ),
+                     Text(
+                       'আগের পরিমাণ: ৳${widget.transaction.amount.toStringAsFixed(0)}',
+                       maxLines: 1,
+                       overflow: TextOverflow.ellipsis,
+                       style: const TextStyle(
+                         color: AppColors.gold,
+                         fontSize: 12,
+                       ),
+                     ),
+                   ],
+                 ),
+               ),
               ]),
             ),
 
@@ -286,12 +296,15 @@ class _EditTransactionScreenState
                   final isSelected = _type == t;
                   final isIncome = t == TransactionType.income;
                   return Expanded(
-                    child: GestureDetector(
-                      onTap: () => setState(() {
-                        _type = t;
-                        _selectedCategory = null;
-                      }),
-                      child: AnimatedContainer(
+                    child: Semantics(
+                       button: true,
+                       selected: isSelected,
+                       label: isIncome ? 'আয়ের লেনদেন' : 'খরচের লেনদেন',
+                       onTap: () => setState(() {
+                         _type = t;
+                         _selectedCategory = null;
+                       }),
+                       child: AnimatedContainer(
                         duration:
                             const Duration(milliseconds: 250),
                         padding: const EdgeInsets.symmetric(
@@ -356,7 +369,7 @@ class _EditTransactionScreenState
                       color: _typeColor,
                       fontSize: 28,
                       fontWeight: FontWeight.w800,
-                      fontFamily: 'Syne',
+                      fontFamily: 'NotoSansBengali',
                     )),
                   const SizedBox(width: 8),
                   Expanded(
@@ -372,7 +385,7 @@ class _EditTransactionScreenState
                         fontSize: 40,
                         fontWeight: FontWeight.w800,
                         letterSpacing: -1,
-                        fontFamily: 'Syne',
+                        fontFamily: 'NotoSansBengali',
                       ),
                       decoration: const InputDecoration(
                         border: InputBorder.none,
@@ -380,7 +393,7 @@ class _EditTransactionScreenState
                         hintStyle: TextStyle(
                           color: AppColors.textDim,
                           fontSize: 40,
-                          fontFamily: 'Syne',
+                          fontFamily: 'NotoSansBengali',
                         )),
                     )),
                 ]),
@@ -406,66 +419,111 @@ class _EditTransactionScreenState
                     color: AppColors.gold, fontSize: 11)),
             const SizedBox(height: 10),
 
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate:
-                  const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 4,
-                mainAxisSpacing: 8,
-                crossAxisSpacing: 8,
-                childAspectRatio: 0.9,
-              ),
-              itemCount: categories.length,
-              itemBuilder: (_, i) {
-                final cat = categories[i];
-                final selected =
-                    _selectedCategory?.id == cat.id;
-                return GestureDetector(
-                  onTap: () => setState(
-                      () => _selectedCategory = cat),
-                  child: AnimatedContainer(
-                    duration:
-                        const Duration(milliseconds: 200),
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? _typeColor.withValues(alpha: 0.15)
-                          : Colors.white.withValues(alpha: 0.04),
-                      border: Border.all(
-                        color: selected
-                            ? _typeColor
-                            : Colors.white
-                                .withValues(alpha: 0.07),
-                        width: 1.5,
-                      ),
-                      borderRadius:
-                          BorderRadius.circular(14),
-                    ),
-                    child: Column(
-                      mainAxisAlignment:
-                          MainAxisAlignment.center,
-                      children: [
-                        Text(cat.icon,
-                            style: const TextStyle(
-                                fontSize: 20)),
-                        const SizedBox(height: 4),
-                        Text(cat.name,
-                          style: TextStyle(
-                            color: selected
-                                ? _typeColor
-                                : AppColors.textMuted,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                          ),
-                          textAlign: TextAlign.center,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis),
-                      ],
-                    ),
+            if (categories.isEmpty &&
+                categoryLoadStatus == CategoryLoadStatus.loading)
+              const Padding(
+                padding: EdgeInsets.all(20),
+                child: Center(
+                  child: CircularProgressIndicator(
+                    color: AppColors.gold,
                   ),
-                );
-              },
-            ),
+                ),
+              )
+            else if (categories.isEmpty &&
+                categoryLoadStatus == CategoryLoadStatus.error)
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: AppColors.rose.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: AppColors.rose.withValues(alpha: 0.2),
+                  ),
+                ),
+                child: Column(
+                  children: [
+                    const Text(
+                      'Category লোড করা যায়নি।',
+                      style: TextStyle(color: AppColors.textPrimary),
+                    ),
+                    TextButton(
+                      onPressed: () =>
+                          ref.read(categoriesProvider.notifier).load(),
+                      child: const Text('আবার চেষ্টা করুন'),
+                    ),
+                  ],
+                ),
+              )
+            else if (categories.isEmpty)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.04),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Text(
+                  'এই ধরনের কোনো Category নেই। Category ট্যাব থেকে নতুন Category যোগ করুন।',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: AppColors.textMuted),
+                ),
+              )
+            else
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate:
+                    const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 4,
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                  childAspectRatio: 0.9,
+                ),
+                itemCount: categories.length,
+                itemBuilder: (_, i) {
+                  final cat = categories[i];
+                  final selected = _selectedCategory?.id == cat.id;
+                  return Semantics(
+                     button: true,
+                     selected: selected,
+                     label: '${cat.name} Category',
+                     onTap: () => setState(() => _selectedCategory = cat),
+                     child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? _typeColor.withValues(alpha: 0.15)
+                            : Colors.white.withValues(alpha: 0.04),
+                        border: Border.all(
+                          color: selected
+                              ? _typeColor
+                              : Colors.white.withValues(alpha: 0.07),
+                          width: 1.5,
+                        ),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(cat.icon, style: const TextStyle(fontSize: 20)),
+                          const SizedBox(height: 4),
+                          Text(
+                            cat.name,
+                            style: TextStyle(
+                              color: selected ? _typeColor : AppColors.textMuted,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
 
             const SizedBox(height: 20),
 
@@ -515,9 +573,11 @@ class _EditTransactionScreenState
                 fontWeight: FontWeight.w600,
               )),
             const SizedBox(height: 8),
-            GestureDetector(
-              onTap: () async {
-                final picked = await showDatePicker(
+            Semantics(
+               button: true,
+               label: 'তারিখ নির্বাচন করুন: ${_date.day}/${_date.month}/${_date.year}',
+               onTap: () async {
+                 final picked = await showDatePicker(
                   context: context,
                   initialDate: _date,
                   firstDate: DateTime(2020),
@@ -557,9 +617,12 @@ class _EditTransactionScreenState
             const SizedBox(height: 28),
 
             // Save Button
-            GestureDetector(
-              onTap: _saving ? null : _save,
-              child: Container(
+            Semantics(
+               button: true,
+               enabled: !_saving,
+               label: 'লেনদেন আপডেট করুন',
+               onTap: _saving ? null : _save,
+               child: Container(
                 width: double.infinity,
                 height: 56,
                 decoration: BoxDecoration(
@@ -582,7 +645,7 @@ class _EditTransactionScreenState
                           color: Color(0xFF0A0E1A),
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
-                          fontFamily: 'Syne',
+                          fontFamily: 'NotoSansBengali',
                         )),
               ),
             ),

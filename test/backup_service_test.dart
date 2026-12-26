@@ -7,9 +7,20 @@ import 'package:financeflow/data/backup/drive_backup_service.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:financeflow/data/local/database_helper.dart';
+import 'package:financeflow/data/security/secret_store.dart';
 import 'package:financeflow/domain/models/debt_model.dart';
 import 'package:financeflow/domain/models/transaction.dart';
 import 'test_helpers.dart';
+
+class _MemorySecretStore implements SecretStore {
+  final Map<String, String> values = {};
+  @override
+  Future<String?> read(String key) async => values[key];
+  @override
+  Future<void> write(String key, String value) async { values[key] = value; }
+  @override
+  Future<void> delete(String key) async { values.remove(key); }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -18,12 +29,14 @@ void main() {
   late DatabaseHelper h;
   late Directory tmp;
   late BackupService svc;
+  late _MemorySecretStore secrets;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({'user_name': 'Tajul', 'user_phone': '0170'});
     h = await openTestDb();
     tmp = Directory.systemTemp.createTempSync('ff_bk');
-    svc = BackupService(helper: h, emergencyDir: () async => tmp);
+    secrets = _MemorySecretStore();
+    svc = BackupService(helper: h, emergencyDir: () async => tmp, secretStore: secrets);
   });
   tearDown(() async {
     await DatabaseHelper.resetForTesting();
@@ -139,6 +152,57 @@ void main() {
     });
   });
 
+  group('encrypted backup codec', () {
+    test('encrypted backup hides payload and restores through async parser', () async {
+      await seed();
+      const password = 'portable-safe-passphrase';
+      final encrypted = await svc.buildEncryptedBackupJson(password: password);
+      expect(encrypted, contains('financeflow-encrypted-backup'));
+      expect(encrypted, isNot(contains('Tajul')));
+      expect(encrypted, isNot(contains('পূর্ণ হিসাব')));
+      final parsed = await svc.parseBackup(encrypted, password: password);
+      expect(parsed.transactions.length, 3);
+      expect(parsed.persons.length, 1);
+      expect(parsed.debtTransactions.length, 2);
+    });
+
+    test('encrypted backup rejects missing and incorrect passwords', () async {
+      await seed();
+      final encrypted = await svc.buildEncryptedBackupJson(
+        password: 'portable-safe-passphrase',
+      );
+      await expectLater(
+        svc.parseBackup(encrypted),
+        throwsA(isA<BackupException>()),
+      );
+      await expectLater(
+        svc.parseBackup(encrypted, password: 'another-wrong-passphrase'),
+        throwsA(isA<BackupException>()),
+      );
+    });
+
+    test('async parser keeps old plaintext v2 backups readable', () async {
+      await seed();
+      final legacyCompatible = await svc.buildBackupJson();
+      final parsed = await svc.parseBackup(legacyCompatible);
+      expect(parsed.version, 2);
+      expect(parsed.transactions.length, 3);
+    });
+  });
+
+  group('encrypted emergency backup', () {
+    test('pre-restore snapshot is encrypted and can be validated with its password', () async {
+      await seed();
+      final path = await svc.createEmergencyBackup();
+      final content = await File(path).readAsString();
+      expect(content, contains('financeflow-encrypted-backup'));
+      expect(content, isNot(contains('Tajul')));
+      final parsed = await svc.parseEmergencyBackup(path);
+      expect(parsed.transactions.length, 3);
+      expect(parsed.debtTransactions.length, 2);
+    });
+  });
+
   group('validation', () {
     Future<String> validJson() async {
       await seed();
@@ -184,6 +248,10 @@ void main() {
       expectInvalid(jsonEncode(m));
 
       m = await base();
+      m['database']['transactions'][0]['amount'] = 1000000000;
+      expectInvalid(jsonEncode(m));
+
+      m = await base();
       m['database']['transactions'][0]['date'] = 'yesterday';
       expectInvalid(jsonEncode(m));
 
@@ -198,6 +266,14 @@ void main() {
       m = await base();
       m['debt']['transactions'][0]['personId'] = 'nobody';
       expectInvalid(jsonEncode(m));
+    });
+
+    test('maximum supported amount is preserved as exact integer poisha in backup', () async {
+      final m = jsonDecode(await validJson()) as Map<String, dynamic>;
+      m['database']['transactions'][0]['amount'] = 999999999.99;
+      final parsed = svc.parse(jsonEncode(m));
+      expect(parsed.transactions[0]['amount'], 999999999.99);
+      expect(parsed.transactions[0]['amountPaise'], 99999999999);
     });
 
     test('newer backup version is rejected with the dedicated message', () async {
@@ -296,7 +372,7 @@ void main() {
         () async {
       await seed();
       final failing = BackupService(
-          helper: h, emergencyDir: () async => throw const FileSystemException('disk'));
+          helper: h, emergencyDir: () async => throw const FileSystemException('disk'), secretStore: secrets);
       final parsed = svc.parse(await svc.buildBackupJson());
       await expectLater(
           failing.restore(parsed, RestoreMode.replace),
@@ -467,7 +543,10 @@ void main() {
 
     test('a ledger entry whose sourceId points at a CONFLICTED debt transaction is never linked to it', () async {
       final b = await backupOfSeed(); // contains m1 (sourceId = d1)
-      await h.deleteTransaction('m1'); // the database lacks m1, so a merge would insert it
+      // Simulate an absent mirror row directly; the public helper correctly blocks
+      // deleting debt-linked rows, so this fixture intentionally bypasses that API.
+      final db = await h.database;
+      await db.delete('transactions', where: 'id = ?', whereArgs: ['m1']);
       await update('debt_transactions', {'amount': 9999.0}, 'd1'); // d1 exists with different content
       final before = await snapshot();
 

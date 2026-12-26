@@ -1,3 +1,4 @@
+import 'dart:convert';
 // lib/presentation/screens/backup/backup_screen.dart
 //
 // Google Sign-In → permanent token refresh হয় নিজে থেকে
@@ -17,6 +18,7 @@ import '../../../core/money.dart';
 import '../../../core/app_log.dart';
 import '../../../data/backup/backup_service.dart';
 import '../../../data/backup/drive_backup_service.dart';
+import '../../../data/security/secret_store.dart';
 import '../../providers/debt_provider.dart';
 import '../../providers/transaction_provider.dart';
 import '../profile/profile_screen.dart' show profileProvider;
@@ -24,6 +26,8 @@ import '../category/category_screen.dart';
 import '../../../domain/models/transaction.dart';
 
 // ── Google Sign-In instance ──────────────────────────────────────
+const _autoBackupSecretKey = 'financeflow_auto_backup_password_v1';
+
 final _googleSignIn = GoogleSignIn(
   scopes: [
     'email',
@@ -59,15 +63,16 @@ Future<T> _withDrive<T>(
 Future<void> runAutoBackupIfNeeded(WidgetRef ref) async {
   try {
     final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool('auto_backup_enabled') != true) return;
+    final password = await SecureSecretStore().read(_autoBackupSecretKey);
+    if (password == null || password.length < 8) return;
     final today = DateTime.now().toIso8601String().substring(0, 10);
     if (prefs.getString('last_auto_backup') == today) return;
-
     final account = await _googleSignIn.signInSilently();
     if (account == null) return;
-
     final service = BackupService();
     if (!await service.hasAnyData()) return;
-    final content = await service.buildBackupJson();
+    final content = await service.buildEncryptedBackupJson(password: password);
     await _withDrive(account, (drive) => drive.upload(content));
     await prefs.setString('last_auto_backup', today);
   } catch (e, st) {
@@ -89,6 +94,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
   String? _msg;
   GoogleSignInAccount? _account;
   String? _lastAutoBackup;
+  bool _autoBackupEnabled = false;
 
   @override
   void initState() {
@@ -97,12 +103,22 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
   }
 
   Future<void> _init() async {
-    final prefs = await SharedPreferences.getInstance();
-    final account = await _googleSignIn.signInSilently();
-    setState(() {
-      _account = account;
-      _lastAutoBackup = prefs.getString('last_auto_backup');
-    });
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final account = await _googleSignIn.signInSilently();
+      if (!mounted) return;
+      setState(() {
+        _account = account;
+        _lastAutoBackup = prefs.getString('last_auto_backup');
+        _autoBackupEnabled = prefs.getBool('auto_backup_enabled') == true;
+      });
+    } catch (e, st) {
+      appLog('BackupScreen.init', e, st);
+      if (!mounted) return;
+      setState(() {
+        _msg = 'Backup status লোড করা যায়নি। আবার চেষ্টা করুন।';
+      });
+    }
   }
 
   // ── Sign in ──────────────────────────────────────────────────
@@ -129,8 +145,98 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     setState(() { _account = null; _msg = 'Google Drive disconnected।'; });
   }
 
+  // Auto-backup password is stored only in Android Keystore-backed storage.
+  Future<void> _setAutoBackup(bool enabled) async {
+    if (_busy) return;
+    if (!enabled) {
+      final prefs = await SharedPreferences.getInstance();
+      // Disable first so a secure-storage deletion failure cannot leave
+      // automatic uploads enabled.
+      await prefs.setBool('auto_backup_enabled', false);
+      try {
+        await SecureSecretStore().delete(_autoBackupSecretKey);
+      } catch (e, st) {
+        appLog('autoBackup.disableSecret', e, st);
+      }
+      if (mounted) setState(() {
+        _autoBackupEnabled = false;
+        _msg = 'Auto-Backup বন্ধ করা হয়েছে।';
+      });
+      return;
+    }
+    if (_account == null) {
+      setState(() => _msg = 'Auto-Backup চালুর আগে Google Drive সংযুক্ত করুন।');
+      return;
+    }
+    final password = await _requestBackupPassword(confirm: true);
+    if (password == null || !mounted) return;
+    try {
+      await SecureSecretStore().write(_autoBackupSecretKey, password);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('auto_backup_enabled', true);
+      if (!mounted) return;
+      setState(() {
+        _autoBackupEnabled = true;
+        _msg = 'Auto-Backup চালু হয়েছে। Password শুধু ফোনের secure storage-এ রাখা হয়েছে।';
+      });
+    } catch (e, st) {
+      appLog('autoBackup.optIn', e, st);
+      if (mounted) setState(() {
+        _autoBackupEnabled = false;
+        _msg = 'Secure storage-এ password রাখা যায়নি; Auto-Backup চালু হয়নি।';
+      });
+    }
+  }
+
+
+
   // ── Build JSON payload (FULL backup, read straight from SQLite) ──
-  Future<String> _payload() => BackupService().buildBackupJson();
+  Future<String?> _requestBackupPassword({required bool confirm}) async {
+    final password = TextEditingController();
+    final repeated = TextEditingController();
+    String? error;
+    final result = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(confirm ? 'Backup password তৈরি করুন' : 'Backup password দিন'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('কমপক্ষে ৮ অক্ষরের password ব্যবহার করুন। অন্য ফোনে Restore করতেও একই password লাগবে। এটি হারালে encrypted backup খোলা যাবে না।'),
+              const SizedBox(height: 12),
+              TextField(controller: password, obscureText: true,
+                decoration: const InputDecoration(labelText: 'Backup password')),
+              if (confirm) TextField(controller: repeated, obscureText: true,
+                decoration: const InputDecoration(labelText: 'আবার লিখুন')),
+              if (error != null) Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(error!, style: const TextStyle(color: Colors.red))),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('বাতিল')),
+            ElevatedButton(onPressed: () {
+              if (password.text.length < 8) {
+                setDialogState(() => error = 'Password কমপক্ষে ৮ অক্ষরের হতে হবে।');
+              } else if (confirm && password.text != repeated.text) {
+                setDialogState(() => error = 'দুটি password মিলছে না।');
+              } else {
+                Navigator.pop(ctx, password.text);
+              }
+            }, child: const Text('চালিয়ে যান')),
+          ],
+        ),
+      ),
+    );
+    password.dispose();
+    repeated.dispose();
+    return result;
+  }
+
+  Future<String> _payload(String password) =>
+      BackupService().buildEncryptedBackupJson(password: password);
 
   // ── Drive backup ──────────────────────────────────────────────
   Future<void> _driveBackup() async {
@@ -139,7 +245,9 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     if (account == null) { await _signIn(); return; }
     setState(() { _busy = true; _msg = null; });
     try {
-      final content = await _payload();
+      final password = await _requestBackupPassword(confirm: true);
+      if (password == null || !mounted) return;
+      final content = await _payload(password);
       await _withDrive(account, (drive) => drive.upload(content));
       final today = DateTime.now().toIso8601String().substring(0, 10);
       // A preference failure must not invalidate a confirmed cloud upload.
@@ -231,7 +339,12 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     if (_busy) return;
     setState(() { _busy = true; _msg = null; });
     try {
-      final payload = await _payload();
+      final password = await _requestBackupPassword(confirm: true);
+      if (password == null || !mounted) {
+        if (mounted) setState(() => _busy = false);
+        return;
+      }
+      final payload = await _payload(password);
       final dir = await getApplicationDocumentsDirectory();
       final fname = BackupService.fileName(); // FinanceFlow_Backup_2026-09-30_2015.json
       final file = File('${dir.path}/$fname');
@@ -281,7 +394,16 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     final service = BackupService();
     final ParsedBackup parsed;
     try {
-      parsed = service.parse(content);
+      String? password;
+      final root = jsonDecode(content);
+      if (root is Map && root['format'] == 'financeflow-encrypted-backup') {
+        password = await _requestBackupPassword(confirm: false);
+        if (password == null || !mounted) {
+          if (mounted) setState(() => _busy = false);
+          return;
+        }
+      }
+      parsed = await service.parseBackup(content, password: password);
     } on BackupException catch (e) {
       if (mounted) setState(() { _busy = false; _msg = '❌ ${e.userMessage}'; });
       return;
@@ -291,6 +413,8 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     final mode = await _chooseRestoreMode(parsed);
     if (mode == null || !mounted) return;
 
+    // The service creates an encrypted local emergency snapshot using a
+    // random key held in Android secure storage; no extra password prompt.
     setState(() { _busy = true; _msg = null; });
     try {
       final r = await service.restore(parsed, mode);
@@ -335,7 +459,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text('Restore করবে?',
           style: TextStyle(color: AppColors.textPrimary,
-              fontFamily: 'Syne', fontWeight: FontWeight.w700)),
+              fontFamily: 'NotoSansBengali', fontWeight: FontWeight.w700)),
         content: Text(
           '${summary.toString().trim()}\n\n'
           'Merge: শুধু যা নেই তা যোগ হবে, কিছু মুছবে না।\n'
@@ -363,7 +487,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text('নিশ্চিত?',
           style: TextStyle(color: AppColors.textPrimary,
-              fontFamily: 'Syne', fontWeight: FontWeight.w700)),
+              fontFamily: 'NotoSansBengali', fontWeight: FontWeight.w700)),
         content: const Text(
           'This will replace your current FinanceFlow data with the selected backup. '
           'Your current data will first be backed up automatically.\n\n'
@@ -408,7 +532,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
 
               const Text('Backup & Restore',
                 style: TextStyle(color: AppColors.textPrimary,
-                    fontSize: 24, fontWeight: FontWeight.w800, fontFamily: 'Syne')),
+                    fontSize: 24, fontWeight: FontWeight.w800, fontFamily: 'NotoSansBengali')),
               const Text('তোমার ডেটা সুরক্ষিত রাখো',
                 style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
               const SizedBox(height: 20),
@@ -423,7 +547,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                 child: Column(children: [
                   const Text('বর্তমান ডেটা',
                     style: TextStyle(color: AppColors.textPrimary,
-                        fontSize: 14, fontWeight: FontWeight.w700, fontFamily: 'Syne')),
+                        fontSize: 14, fontWeight: FontWeight.w700, fontFamily: 'NotoSansBengali')),
                   const SizedBox(height: 12),
                   const Divider(color: Colors.white12),
                   const SizedBox(height: 12),
@@ -442,7 +566,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                 SizedBox(width: 8),
                 Text('Google Drive Backup',
                   style: TextStyle(color: AppColors.textPrimary,
-                      fontSize: 15, fontWeight: FontWeight.w800, fontFamily: 'Syne')),
+                      fontSize: 15, fontWeight: FontWeight.w800, fontFamily: 'NotoSansBengali')),
               ]),
               const SizedBox(height: 10),
 
@@ -507,25 +631,37 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                 ])),
               const SizedBox(height: 10),
 
-              // Auto-backup info
+              // Auto-backup opt-in. Password is held in secure storage only.
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: AppColors.purple.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: AppColors.purple.withValues(alpha: 0.2))),
-                child: const Row(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('🔄', style: TextStyle(fontSize: 14)),
-                    SizedBox(width: 8),
-                    Expanded(child: Text(
-                      'Auto-Backup চালু — একবার Google login করলেই '
-                      'প্রতিদিন অ্যাপ খুললে নতুন Drive backup নেওয়ার চেষ্টা হবে। '
-                      'পুরোনো backup রাখা হবে; Restore থেকে বেছে নিন।',
-                      style: TextStyle(color: AppColors.purple,
-                          fontSize: 11, height: 1.6))),
-                  ])),
+                    const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('🔄', style: TextStyle(fontSize: 14)),
+                      SizedBox(width: 8),
+                      Expanded(child: Text(
+                        'ঐচ্ছিক Auto-Backup প্রতিদিন অ্যাপ খোলার সময় Drive-এ encrypted backup নেবে। '
+                        'Password Android secure storage-এ থাকবে; অন্য ফোনে Restore করতে password মনে রাখতে হবে।',
+                        style: TextStyle(color: AppColors.purple, fontSize: 11, height: 1.6))),
+                    ]),
+                    const SizedBox(height: 8),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: const Text('Encrypted Auto-Backup',
+                        style: TextStyle(color: AppColors.textPrimary, fontSize: 13)),
+                      subtitle: Text(_autoBackupEnabled ? 'চালু আছে' : 'বন্ধ আছে',
+                        style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
+                      value: _autoBackupEnabled,
+                      onChanged: _busy ? null : _setAutoBackup,
+                    ),
+                  ],
+                )),
               const SizedBox(height: 12),
 
               // Drive buttons
@@ -549,7 +685,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                             SizedBox(width: 10),
                             Text('Google দিয়ে Sign In করো',
                               style: TextStyle(color: Color(0xFF0A0E1A),
-                                  fontSize: 15, fontWeight: FontWeight.w800, fontFamily: 'Syne')),
+                                  fontSize: 15, fontWeight: FontWeight.w800, fontFamily: 'NotoSansBengali')),
                           ])))
               else
                 Row(children: [
@@ -577,7 +713,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                 SizedBox(width: 8),
                 Text('Local Backup',
                   style: TextStyle(color: AppColors.textPrimary,
-                      fontSize: 15, fontWeight: FontWeight.w800, fontFamily: 'Syne')),
+                      fontSize: 15, fontWeight: FontWeight.w800, fontFamily: 'NotoSansBengali')),
               ]),
               const SizedBox(height: 8),
               Container(
@@ -592,8 +728,8 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                     Text('ℹ️', style: TextStyle(fontSize: 14)),
                     SizedBox(width: 8),
                     Expanded(child: Text(
-                      'লেনদেন + category সহ JSON file তৈরি করে। '
-                      'WhatsApp/Email এ share বা ফোনে save করতে পারবে।',
+                      'লেনদেন + category সহ password-protected encrypted JSON file তৈরি করে। '
+                      'অন্য ফোনে Restore করতে একই password লাগবে।',
                       style: TextStyle(color: AppColors.teal,
                           fontSize: 11, height: 1.5))),
                   ])),
@@ -703,7 +839,7 @@ class _Btn extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(label, style: TextStyle(color: fg, fontSize: 13,
-                fontWeight: FontWeight.w800, fontFamily: 'Syne')),
+                fontWeight: FontWeight.w800, fontFamily: 'NotoSansBengali')),
             Text(sub, style: TextStyle(
                 color: fg.withValues(alpha: 0.6), fontSize: 10)),
           ]),
@@ -716,7 +852,7 @@ class _Info extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Expanded(child: Column(children: [
     Text(value, style: TextStyle(color: color, fontSize: 13,
-        fontWeight: FontWeight.w800, fontFamily: 'Syne')),
+        fontWeight: FontWeight.w800, fontFamily: 'NotoSansBengali')),
     Text(label, style: const TextStyle(color: AppColors.textDim, fontSize: 10)),
   ]));
 }
