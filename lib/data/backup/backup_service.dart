@@ -25,6 +25,7 @@
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -34,6 +35,7 @@ import '../../core/app_log.dart';
 import '../../core/money.dart';
 import '../local/database_helper.dart';
 import 'backup_encryption_service.dart';
+import '../security/secret_store.dart';
 
 enum RestoreMode { replace, merge }
 
@@ -368,32 +370,46 @@ class BackupService {
   // ═════════════════════════════ RESTORE ═══════════════════════════════
   /// Writes a full backup of the CURRENT data to app storage and verifies it
   /// can be read back. Returns the file path.
-  Future<String> createEmergencyBackup({String? password}) async {
+  Future<String> createEmergencyBackup() async {
+    String? secretKey;
     try {
-      final json = password == null
-          ? await buildBackupJson()
-          : await buildEncryptedBackupJson(password: password);
-      if (password == null) {
-        parse(json);
-      } else {
-        await parseBackup(json, password: password);
-      } // must be valid before it is used as a safety net
+      // Emergency snapshots are always encrypted with a random, device-local
+      // key held only in Android Keystore-backed secure storage.
+      final random = math.Random.secure();
+      final localPassword = base64Url.encode(
+        List<int>.generate(32, (_) => random.nextInt(256)),
+      );
+      final json = await buildEncryptedBackupJson(password: localPassword);
       final dir = await _emergencyDir();
       final now = DateTime.now();
       final secs = now.second.toString().padLeft(2, '0');
-      // seconds in the name so two restores in the same minute never overwrite
       final base = fileName(now, 'FinanceFlow_PreRestore').replaceAll('.json', '');
-      final file = File(p.join(dir.path, '${base}_$secs.json'));
+      final file = File(p.join(dir.path, '${base}_${secs}.json'));
+      secretKey = 'financeflow_emergency_${p.basename(file.path)}';
+      await SecureSecretStore().write(secretKey, localPassword);
       await file.writeAsString(json, flush: true);
       if (await file.readAsString() != json) {
         throw const FileSystemException('verify');
       }
+      await parseBackup(json, password: localPassword);
       await _pruneEmergency(dir);
       return file.path;
     } catch (e, st) {
+      if (secretKey != null) {
+        try { await SecureSecretStore().delete(secretKey); } catch (_) {}
+      }
       appLog('BackupService.createEmergencyBackup', e, st);
       throw BackupException(Msg.emergencyFailed, e);
     }
+  }
+
+  /// Validates a device-local emergency snapshot using its Keystore-held key.
+  Future<ParsedBackup> parseEmergencyBackup(String path) async {
+    final key = 'financeflow_emergency_${p.basename(path)}';
+    final password = await SecureSecretStore().read(key);
+    if (password == null) throw BackupException(Msg.invalid);
+    final content = await File(path).readAsString();
+    return parseBackup(content, password: password);
   }
 
   Future<void> _pruneEmergency(Directory dir) async {
@@ -405,17 +421,21 @@ class BackupService {
           .toList()
         ..sort((a, b) => a.path.compareTo(b.path));
       while (files.length > 5) {
-        await files.removeAt(0).delete();
+        final removed = files.removeAt(0);
+        await removed.delete();
+        await SecureSecretStore().delete(
+          'financeflow_emergency_${p.basename(removed.path)}',
+        );
       }
     } catch (_) {/* housekeeping only */}
   }
 
   /// Validated restore: emergency backup first, then one atomic SQLite
   /// transaction. If anything fails the database is left exactly as it was.
-  Future<RestoreReport> restore(ParsedBackup b, RestoreMode mode, {String? emergencyPassword}) async {
+  Future<RestoreReport> restore(ParsedBackup b, RestoreMode mode) async {
     // Defense in depth: ParsedBackup is public, so callers can bypass parse().
     if (!b.includesDebt) _rejectLegacyLinks(b.transactions);
-    final emergencyPath = await createEmergencyBackup(password: emergencyPassword);
+    final emergencyPath = await createEmergencyBackup();
     final db = await _helper.database;
     try {
       late RestoreReport report;
