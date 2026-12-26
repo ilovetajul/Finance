@@ -18,6 +18,7 @@ import '../../../core/money.dart';
 import '../../../core/app_log.dart';
 import '../../../data/backup/backup_service.dart';
 import '../../../data/backup/drive_backup_service.dart';
+import '../../../data/security/secret_store.dart';
 import '../../providers/debt_provider.dart';
 import '../../providers/transaction_provider.dart';
 import '../profile/profile_screen.dart' show profileProvider;
@@ -25,6 +26,8 @@ import '../category/category_screen.dart';
 import '../../../domain/models/transaction.dart';
 
 // ── Google Sign-In instance ──────────────────────────────────────
+const _autoBackupSecretKey = 'financeflow_auto_backup_password_v1';
+
 final _googleSignIn = GoogleSignIn(
   scopes: [
     'email',
@@ -58,10 +61,23 @@ Future<T> _withDrive<T>(
 // ── Auto-backup (call from HomeShell.initState) ──────────────────
 // Every successful upload creates a new snapshot; no existing file is changed.
 Future<void> runAutoBackupIfNeeded(WidgetRef ref) async {
-  // Intentionally disabled: automatic backup must never upload plaintext.
-  // It will be re-enabled only after an explicit secure password opt-in flow
-  // is implemented and covered by integration tests.
-  return;
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool('auto_backup_enabled') != true) return;
+    final password = await const SecureSecretStore().read(_autoBackupSecretKey);
+    if (password == null || password.length < 8) return;
+    final today = DateTime.now().toIso8601String().substring(0, 10);
+    if (prefs.getString('last_auto_backup') == today) return;
+    final account = await _googleSignIn.signInSilently();
+    if (account == null) return;
+    final service = BackupService();
+    if (!await service.hasAnyData()) return;
+    final content = await service.buildEncryptedBackupJson(password: password);
+    await _withDrive(account, (drive) => drive.upload(content));
+    await prefs.setString('last_auto_backup', today);
+  } catch (e, st) {
+    appLog('runAutoBackupIfNeeded', e, st);
+  }
 }
 
 // ═══════════════════════════════════════════════════════════════════
@@ -78,6 +94,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
   String? _msg;
   GoogleSignInAccount? _account;
   String? _lastAutoBackup;
+  bool _autoBackupEnabled = false;
 
   @override
   void initState() {
@@ -93,6 +110,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       setState(() {
         _account = account;
         _lastAutoBackup = prefs.getString('last_auto_backup');
+        _autoBackupEnabled = prefs.getBool('auto_backup_enabled') == true;
       });
     } catch (e, st) {
       appLog('BackupScreen.init', e, st);
@@ -126,6 +144,45 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     await _googleSignIn.signOut();
     setState(() { _account = null; _msg = 'Google Drive disconnected।'; });
   }
+
+  // Auto-backup password is stored only in Android Keystore-backed storage.
+  Future<void> _setAutoBackup(bool enabled) async {
+    if (_busy) return;
+    if (!enabled) {
+      await const SecureSecretStore().delete(_autoBackupSecretKey);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('auto_backup_enabled', false);
+      if (mounted) setState(() {
+        _autoBackupEnabled = false;
+        _msg = 'Auto-Backup বন্ধ করা হয়েছে।';
+      });
+      return;
+    }
+    if (_account == null) {
+      setState(() => _msg = 'Auto-Backup চালুর আগে Google Drive সংযুক্ত করুন।');
+      return;
+    }
+    final password = await _requestBackupPassword(confirm: true);
+    if (password == null || !mounted) return;
+    try {
+      await const SecureSecretStore().write(_autoBackupSecretKey, password);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('auto_backup_enabled', true);
+      if (!mounted) return;
+      setState(() {
+        _autoBackupEnabled = true;
+        _msg = 'Auto-Backup চালু হয়েছে। Password শুধু ফোনের secure storage-এ রাখা হয়েছে।';
+      });
+    } catch (e, st) {
+      appLog('autoBackup.optIn', e, st);
+      if (mounted) setState(() {
+        _autoBackupEnabled = false;
+        _msg = 'Secure storage-এ password রাখা যায়নি; Auto-Backup চালু হয়নি।';
+      });
+    }
+  }
+
+
 
   // ── Build JSON payload (FULL backup, read straight from SQLite) ──
   Future<String?> _requestBackupPassword({required bool confirm}) async {
@@ -573,24 +630,37 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                 ])),
               const SizedBox(height: 10),
 
-              // Auto-backup info
+              // Auto-backup opt-in. Password is held in secure storage only.
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: AppColors.purple.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: AppColors.purple.withValues(alpha: 0.2))),
-                child: const Row(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('🔄', style: TextStyle(fontSize: 14)),
-                    SizedBox(width: 8),
-                    Expanded(child: Text(
-                      'নিরাপত্তার কারণে Auto-Backup সাময়িকভাবে বন্ধ। '
-                      'এখন Drive/Local Backup করলে password দিয়ে encrypted file তৈরি হবে।',
-                      style: TextStyle(color: AppColors.purple,
-                          fontSize: 11, height: 1.6))),
-                  ])),
+                    const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('🔄', style: TextStyle(fontSize: 14)),
+                      SizedBox(width: 8),
+                      Expanded(child: Text(
+                        'ঐচ্ছিক Auto-Backup প্রতিদিন অ্যাপ খোলার সময় Drive-এ encrypted backup নেবে। '
+                        'Password Android secure storage-এ থাকবে; অন্য ফোনে Restore করতে password মনে রাখতে হবে।',
+                        style: TextStyle(color: AppColors.purple, fontSize: 11, height: 1.6))),
+                    ]),
+                    const SizedBox(height: 8),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: const Text('Encrypted Auto-Backup',
+                        style: TextStyle(color: AppColors.textPrimary, fontSize: 13)),
+                      subtitle: Text(_autoBackupEnabled ? 'চালু আছে' : 'বন্ধ আছে',
+                        style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
+                      value: _autoBackupEnabled,
+                      onChanged: _busy ? null : _setAutoBackup,
+                    ),
+                  ],
+                )),
               const SizedBox(height: 12),
 
               // Drive buttons
