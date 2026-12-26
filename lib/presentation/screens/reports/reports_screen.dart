@@ -6,6 +6,7 @@ import '../../../core/money.dart';
 import '../../../core/app_log.dart';
 import '../../../domain/models/transaction.dart';
 import '../../providers/transaction_provider.dart';
+import '../pdf_export/pdf_export_screen.dart';
 
 class ReportsScreen extends ConsumerWidget {
   const ReportsScreen({super.key});
@@ -95,16 +96,38 @@ class ReportsScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
 
-                  // ── Header ──
-                  const Text('Reports',
-                    style: TextStyle(
-                      color: AppColors.textPrimary,
-                      fontSize: 24, fontWeight: FontWeight.w800,
-                      fontFamily: 'NotoSansBengali',
-                    )),
-                  const Text('তোমার আর্থিক বিশ্লেষণ',
-                    style: TextStyle(
-                        color: AppColors.textMuted, fontSize: 13)),
+                  // ── Header and PDF export entry point ──
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Reports',
+                              style: TextStyle(
+                                color: AppColors.textPrimary,
+                                fontSize: 24, fontWeight: FontWeight.w800,
+                                fontFamily: 'NotoSansBengali',
+                              )),
+                            Text('তোমার আর্থিক বিশ্লেষণ',
+                              style: TextStyle(
+                                  color: AppColors.textMuted, fontSize: 13)),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'PDF রিপোর্ট তৈরি করুন',
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const PdfExportScreen(),
+                          ),
+                        ),
+                        icon: const Icon(Icons.picture_as_pdf_rounded,
+                            color: AppColors.gold, size: 26),
+                      ),
+                    ],
+                  ),
 
                   const SizedBox(height: 24),
 
