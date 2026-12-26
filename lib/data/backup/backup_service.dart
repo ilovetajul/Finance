@@ -33,6 +33,7 @@ import '../../core/app_info.dart';
 import '../../core/app_log.dart';
 import '../../core/money.dart';
 import '../local/database_helper.dart';
+import 'backup_encryption_service.dart';
 
 enum RestoreMode { replace, merge }
 
@@ -205,6 +206,43 @@ class BackupService {
       },
       'settings': settings,
     });
+  }
+
+  /// Builds a portable encrypted backup. The password is supplied by the UI
+  /// and is deliberately never persisted by BackupService.
+  Future<String> buildEncryptedBackupJson({
+    required String password,
+    DateTime? now,
+  }) async {
+    final plaintext = await buildBackupJson(now: now);
+    return BackupEncryptionService().encrypt(plaintext, password);
+  }
+
+  /// Decodes either a new encrypted envelope or a supported legacy plaintext
+  /// backup. Decryption and parsing complete before any restore/database call.
+  Future<ParsedBackup> parseBackup(
+    String content, {
+    String? password,
+  }) async {
+    try {
+      final decoded = jsonDecode(content);
+      if (decoded is Map && decoded['format'] == 'financeflow-encrypted-backup') {
+        if (password == null || password.length < 8) {
+          throw BackupException('Encrypted backup খুলতে সঠিক backup password দিন।');
+        }
+        final plaintext = await BackupEncryptionService().decrypt(content, password);
+        return parse(plaintext);
+      }
+      // Existing v1/v2 plaintext backups remain readable for migration.
+      return parse(content);
+    } on BackupException {
+      rethrow;
+    } on BackupDecryptionException {
+      throw BackupException('Backup password সঠিক নয় অথবা ফাইলটি পরিবর্তিত হয়েছে।');
+    } catch (e, st) {
+      appLog('BackupService.parseBackup', e, st);
+      throw BackupException(Msg.invalid, e);
+    }
   }
 
   Future<bool> hasAnyData() async {
