@@ -153,10 +153,15 @@ class BackupService {
 
   final DatabaseHelper _helper;
   final Future<Directory> Function() _emergencyDir;
+  final SecretStore _secretStore;
 
-  BackupService({DatabaseHelper? helper, Future<Directory> Function()? emergencyDir})
-      : _helper = helper ?? DatabaseHelper.instance,
-        _emergencyDir = emergencyDir ?? _defaultEmergencyDir;
+  BackupService({
+    DatabaseHelper? helper,
+    Future<Directory> Function()? emergencyDir,
+    SecretStore? secretStore,
+  })  : _helper = helper ?? DatabaseHelper.instance,
+        _emergencyDir = emergencyDir ?? _defaultEmergencyDir,
+        _secretStore = secretStore ?? SecureSecretStore();
 
   static Future<Directory> _defaultEmergencyDir() async {
     final base = await getApplicationDocumentsDirectory();
@@ -386,7 +391,7 @@ class BackupService {
       final base = fileName(now, 'FinanceFlow_PreRestore').replaceAll('.json', '');
       final file = File(p.join(dir.path, '${base}_${secs}.json'));
       secretKey = 'financeflow_emergency_${p.basename(file.path)}';
-      await SecureSecretStore().write(secretKey, localPassword);
+      await _secretStore.write(secretKey, localPassword);
       await file.writeAsString(json, flush: true);
       if (await file.readAsString() != json) {
         throw const FileSystemException('verify');
@@ -396,7 +401,7 @@ class BackupService {
       return file.path;
     } catch (e, st) {
       if (secretKey != null) {
-        try { await SecureSecretStore().delete(secretKey); } catch (_) {}
+        try { await _secretStore.delete(secretKey); } catch (_) {}
       }
       appLog('BackupService.createEmergencyBackup', e, st);
       throw BackupException(Msg.emergencyFailed, e);
@@ -406,7 +411,7 @@ class BackupService {
   /// Validates a device-local emergency snapshot using its Keystore-held key.
   Future<ParsedBackup> parseEmergencyBackup(String path) async {
     final key = 'financeflow_emergency_${p.basename(path)}';
-    final password = await SecureSecretStore().read(key);
+    final password = await _secretStore.read(key);
     if (password == null) throw BackupException(Msg.invalid);
     final content = await File(path).readAsString();
     return parseBackup(content, password: password);
@@ -423,7 +428,7 @@ class BackupService {
       while (files.length > 5) {
         final removed = files.removeAt(0);
         await removed.delete();
-        await SecureSecretStore().delete(
+        await _secretStore.delete(
           'financeflow_emergency_${p.basename(removed.path)}',
         );
       }
