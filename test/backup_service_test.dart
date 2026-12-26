@@ -7,9 +7,20 @@ import 'package:financeflow/data/backup/drive_backup_service.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:financeflow/data/local/database_helper.dart';
+import 'package:financeflow/data/security/secret_store.dart';
 import 'package:financeflow/domain/models/debt_model.dart';
 import 'package:financeflow/domain/models/transaction.dart';
 import 'test_helpers.dart';
+
+class _MemorySecretStore implements SecretStore {
+  final Map<String, String> values = {};
+  @override
+  Future<String?> read(String key) async => values[key];
+  @override
+  Future<void> write(String key, String value) async { values[key] = value; }
+  @override
+  Future<void> delete(String key) async { values.remove(key); }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -18,12 +29,14 @@ void main() {
   late DatabaseHelper h;
   late Directory tmp;
   late BackupService svc;
+  late _MemorySecretStore secrets;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({'user_name': 'Tajul', 'user_phone': '0170'});
     h = await openTestDb();
     tmp = Directory.systemTemp.createTempSync('ff_bk');
-    svc = BackupService(helper: h, emergencyDir: () async => tmp);
+    secrets = _MemorySecretStore();
+    svc = BackupService(helper: h, emergencyDir: () async => tmp, secretStore: secrets);
   });
   tearDown(() async {
     await DatabaseHelper.resetForTesting();
@@ -359,7 +372,7 @@ void main() {
         () async {
       await seed();
       final failing = BackupService(
-          helper: h, emergencyDir: () async => throw const FileSystemException('disk'));
+          helper: h, emergencyDir: () async => throw const FileSystemException('disk'), secretStore: secrets);
       final parsed = svc.parse(await svc.buildBackupJson());
       await expectLater(
           failing.restore(parsed, RestoreMode.replace),
