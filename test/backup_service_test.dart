@@ -180,12 +180,11 @@ void main() {
   group('encrypted emergency backup', () {
     test('pre-restore snapshot is encrypted and can be validated with its password', () async {
       await seed();
-      const password = 'emergency-safe-passphrase';
-      final path = await svc.createEmergencyBackup(password: password);
+      final path = await svc.createEmergencyBackup();
       final content = await File(path).readAsString();
       expect(content, contains('financeflow-encrypted-backup'));
       expect(content, isNot(contains('Tajul')));
-      final parsed = await svc.parseBackup(content, password: password);
+      final parsed = await svc.parseEmergencyBackup(path);
       expect(parsed.transactions.length, 3);
       expect(parsed.debtTransactions.length, 2);
     });
