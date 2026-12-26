@@ -368,10 +368,16 @@ class BackupService {
   // ═════════════════════════════ RESTORE ═══════════════════════════════
   /// Writes a full backup of the CURRENT data to app storage and verifies it
   /// can be read back. Returns the file path.
-  Future<String> createEmergencyBackup() async {
+  Future<String> createEmergencyBackup({String? password}) async {
     try {
-      final json = await buildBackupJson();
-      parse(json); // must be a valid backup, or it is useless as a safety net
+      final json = password == null
+          ? await buildBackupJson()
+          : await buildEncryptedBackupJson(password: password);
+      if (password == null) {
+        parse(json);
+      } else {
+        await parseBackup(json, password: password);
+      } // must be valid before it is used as a safety net
       final dir = await _emergencyDir();
       final now = DateTime.now();
       final secs = now.second.toString().padLeft(2, '0');
@@ -406,10 +412,10 @@ class BackupService {
 
   /// Validated restore: emergency backup first, then one atomic SQLite
   /// transaction. If anything fails the database is left exactly as it was.
-  Future<RestoreReport> restore(ParsedBackup b, RestoreMode mode) async {
+  Future<RestoreReport> restore(ParsedBackup b, RestoreMode mode, {String? emergencyPassword}) async {
     // Defense in depth: ParsedBackup is public, so callers can bypass parse().
     if (!b.includesDebt) _rejectLegacyLinks(b.transactions);
-    final emergencyPath = await createEmergencyBackup();
+    final emergencyPath = await createEmergencyBackup(password: emergencyPassword);
     final db = await _helper.database;
     try {
       late RestoreReport report;
