@@ -57,22 +57,10 @@ Future<T> _withDrive<T>(
 // ── Auto-backup (call from HomeShell.initState) ──────────────────
 // Every successful upload creates a new snapshot; no existing file is changed.
 Future<void> runAutoBackupIfNeeded(WidgetRef ref) async {
-  try {
-    final prefs = await SharedPreferences.getInstance();
-    final today = DateTime.now().toIso8601String().substring(0, 10);
-    if (prefs.getString('last_auto_backup') == today) return;
-
-    final account = await _googleSignIn.signInSilently();
-    if (account == null) return;
-
-    final service = BackupService();
-    if (!await service.hasAnyData()) return;
-    final content = await service.buildBackupJson();
-    await _withDrive(account, (drive) => drive.upload(content));
-    await prefs.setString('last_auto_backup', today);
-  } catch (e, st) {
-    appLog('runAutoBackupIfNeeded', e, st);
-  }
+  // Intentionally disabled: automatic backup must never upload plaintext.
+  // It will be re-enabled only after an explicit secure password opt-in flow
+  // is implemented and covered by integration tests.
+  return;
 }
 
 // ═══════════════════════════════════════════════════════════════════
@@ -139,7 +127,52 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
   }
 
   // ── Build JSON payload (FULL backup, read straight from SQLite) ──
-  Future<String> _payload() => BackupService().buildBackupJson();
+  Future<String?> _requestBackupPassword({required bool confirm}) async {
+    final password = TextEditingController();
+    final repeated = TextEditingController();
+    String? error;
+    final result = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(confirm ? 'Backup password তৈরি করুন' : 'Backup password দিন'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('কমপক্ষে ৮ অক্ষরের password ব্যবহার করুন। অন্য ফোনে Restore করতেও একই password লাগবে। এটি হারালে encrypted backup খোলা যাবে না।'),
+              const SizedBox(height: 12),
+              TextField(controller: password, obscureText: true,
+                decoration: const InputDecoration(labelText: 'Backup password')),
+              if (confirm) TextField(controller: repeated, obscureText: true,
+                decoration: const InputDecoration(labelText: 'আবার লিখুন')),
+              if (error != null) Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(error!, style: const TextStyle(color: Colors.red))),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('বাতিল')),
+            ElevatedButton(onPressed: () {
+              if (password.text.length < 8) {
+                setDialogState(() => error = 'Password কমপক্ষে ৮ অক্ষরের হতে হবে।');
+              } else if (confirm && password.text != repeated.text) {
+                setDialogState(() => error = 'দুটি password মিলছে না।');
+              } else {
+                Navigator.pop(ctx, password.text);
+              }
+            }, child: const Text('চালিয়ে যান')),
+          ],
+        ),
+      ),
+    );
+    password.dispose();
+    repeated.dispose();
+    return result;
+  }
+
+  Future<String> _payload(String password) =>
+      BackupService().buildEncryptedBackupJson(password: password);
 
   // ── Drive backup ──────────────────────────────────────────────
   Future<void> _driveBackup() async {
@@ -148,7 +181,9 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     if (account == null) { await _signIn(); return; }
     setState(() { _busy = true; _msg = null; });
     try {
-      final content = await _payload();
+      final password = await _requestBackupPassword(confirm: true);
+      if (password == null || !mounted) return;
+      final content = await _payload(password);
       await _withDrive(account, (drive) => drive.upload(content));
       final today = DateTime.now().toIso8601String().substring(0, 10);
       // A preference failure must not invalidate a confirmed cloud upload.
@@ -240,7 +275,9 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     if (_busy) return;
     setState(() { _busy = true; _msg = null; });
     try {
-      final payload = await _payload();
+      final password = await _requestBackupPassword(confirm: true);
+      if (password == null || !mounted) return;
+      final payload = await _payload(password);
       final dir = await getApplicationDocumentsDirectory();
       final fname = BackupService.fileName(); // FinanceFlow_Backup_2026-09-30_2015.json
       final file = File('${dir.path}/$fname');
@@ -290,7 +327,13 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     final service = BackupService();
     final ParsedBackup parsed;
     try {
-      parsed = service.parse(content);
+      String? password;
+      final root = jsonDecode(content);
+      if (root is Map && root['format'] == 'financeflow-encrypted-backup') {
+        password = await _requestBackupPassword(confirm: false);
+        if (password == null || !mounted) return;
+      }
+      parsed = await service.parseBackup(content, password: password);
     } on BackupException catch (e) {
       if (mounted) setState(() { _busy = false; _msg = '❌ ${e.userMessage}'; });
       return;
@@ -529,9 +572,8 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                     Text('🔄', style: TextStyle(fontSize: 14)),
                     SizedBox(width: 8),
                     Expanded(child: Text(
-                      'Auto-Backup চালু — একবার Google login করলেই '
-                      'প্রতিদিন অ্যাপ খুললে নতুন Drive backup নেওয়ার চেষ্টা হবে। '
-                      'পুরোনো backup রাখা হবে; Restore থেকে বেছে নিন।',
+                      'নিরাপত্তার কারণে Auto-Backup সাময়িকভাবে বন্ধ। '
+                      'এখন Drive/Local Backup করলে password দিয়ে encrypted file তৈরি হবে।',
                       style: TextStyle(color: AppColors.purple,
                           fontSize: 11, height: 1.6))),
                   ])),
@@ -601,8 +643,8 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                     Text('ℹ️', style: TextStyle(fontSize: 14)),
                     SizedBox(width: 8),
                     Expanded(child: Text(
-                      'লেনদেন + category সহ JSON file তৈরি করে। '
-                      'WhatsApp/Email এ share বা ফোনে save করতে পারবে।',
+                      'লেনদেন + category সহ password-protected encrypted JSON file তৈরি করে। '
+                      'অন্য ফোনে Restore করতে একই password লাগবে।',
                       style: TextStyle(color: AppColors.teal,
                           fontSize: 11, height: 1.5))),
                   ])),
