@@ -139,6 +139,44 @@ void main() {
     });
   });
 
+  group('encrypted backup codec', () {
+    test('encrypted backup hides payload and restores through async parser', () async {
+      await seed();
+      const password = 'portable-safe-passphrase';
+      final encrypted = await svc.buildEncryptedBackupJson(password: password);
+      expect(encrypted, contains('financeflow-encrypted-backup'));
+      expect(encrypted, isNot(contains('Tajul')));
+      expect(encrypted, isNot(contains('পূর্ণ হিসাব')));
+      final parsed = await svc.parseBackup(encrypted, password: password);
+      expect(parsed.transactions.length, 3);
+      expect(parsed.persons.length, 1);
+      expect(parsed.debtTransactions.length, 2);
+    });
+
+    test('encrypted backup rejects missing and incorrect passwords', () async {
+      await seed();
+      final encrypted = await svc.buildEncryptedBackupJson(
+        password: 'portable-safe-passphrase',
+      );
+      await expectLater(
+        svc.parseBackup(encrypted),
+        throwsA(isA<BackupException>()),
+      );
+      await expectLater(
+        svc.parseBackup(encrypted, password: 'another-wrong-passphrase'),
+        throwsA(isA<BackupException>()),
+      );
+    });
+
+    test('async parser keeps old plaintext v2 backups readable', () async {
+      await seed();
+      final legacyCompatible = await svc.buildBackupJson();
+      final parsed = await svc.parseBackup(legacyCompatible);
+      expect(parsed.version, 2);
+      expect(parsed.transactions.length, 3);
+    });
+  });
+
   group('validation', () {
     Future<String> validJson() async {
       await seed();
