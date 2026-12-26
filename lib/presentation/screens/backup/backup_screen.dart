@@ -276,7 +276,10 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     setState(() { _busy = true; _msg = null; });
     try {
       final password = await _requestBackupPassword(confirm: true);
-      if (password == null || !mounted) return;
+      if (password == null || !mounted) {
+        if (mounted) setState(() => _busy = false);
+        return;
+      }
       final payload = await _payload(password);
       final dir = await getApplicationDocumentsDirectory();
       final fname = BackupService.fileName(); // FinanceFlow_Backup_2026-09-30_2015.json
@@ -331,7 +334,10 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       final root = jsonDecode(content);
       if (root is Map && root['format'] == 'financeflow-encrypted-backup') {
         password = await _requestBackupPassword(confirm: false);
-        if (password == null || !mounted) return;
+        if (password == null || !mounted) {
+          if (mounted) setState(() => _busy = false);
+          return;
+        }
       }
       parsed = await service.parseBackup(content, password: password);
     } on BackupException catch (e) {
