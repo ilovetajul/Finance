@@ -12,10 +12,10 @@ A personal finance manager for Android, built with Flutter. It tracks daily inco
 |---|---|---|
 | Core app (transactions, categories, debt ledger, reports, search, profile) | Implemented | See [Features](#features). |
 | Local SQLite database (schema v3) with additive migration | Implemented | Integer-poisha columns added through v3 migration; legacy decimal backup format retained. |
-| Full backup / restore (local file) | Implemented | Versioned JSON, validation, emergency backup, atomic restore. |
+| Full backup / restore (local file) | Encrypted format implemented | AES-256-GCM encrypted exports, password-based restore, legacy plaintext v1/v2 import retained; emergency snapshots use a random key in secure storage. CI verification is current source of truth. |
 | PIN lock with background lock timeout | Implemented | Salted PBKDF2 hash in secure storage. See [Security](#security). |
-| Google Drive backup | Snapshot transport implemented | Append-only uploads, paginated listing and user-selected download have automated tests. Phase-2 CI Run #40 passed. External Google Cloud OAuth setup is still required. Snapshots are not automatically deleted. |
-| PDF export screen | Code exists, **not reachable from the UI** | No screen currently navigates to it. See [Known Limitations](#known-limitations). |
+| Google Drive backup | Encrypted snapshots implemented | Manual and opt-in daily automatic uploads use encrypted backup envelopes. Auto-backup password is stored only in Android secure storage after explicit opt-in. External Google Cloud OAuth setup is still required. Snapshots are not automatically deleted. |
+| PDF export screen | Reachable from Reports | Use the PDF icon in the Reports header to open date-range PDF export. Real-device output still needs verification. |
 | Automated tests | Phase 1 and Phase 2 CI verified | Run #32 (Phase 1) and Run #40 (Phase 2) passed Analyze, full test suite, Debug APK and Release APK. Phase 2 also passed size-analysis and split-per-ABI builds. Coverage has not been measured. |
 | Release signing | Release keystore configured in CI | Phase-2 Run #40 built and verified release APKs signed with the configured keystore. The new production package/OAuth registration and Play Console App Signing setup remain to be finalized. |
 | Phase-1 financial integrity patch | CI PASS | Integer-poisha storage/arithmetic, report/dashboard/date fixes and calculator safety changes passed Analyze, tests and APK builds in Run #32. |
@@ -54,9 +54,9 @@ All items below exist in the code. Navigation: the bottom bar has **Home**, **Ca
 | **All transactions** | Full list, opened from Home. |
 | **Reports** | Income, expense, balance and savings rate for the month selected on Home; a spending breakdown pie chart and category details (see the scope note in [Known Limitations](#known-limitations)). |
 | **Debt ledger (দেনা-পাওনা)** | People with name, phone and optional photo. Per-person ledger of "gave" (they owe you) and "received" (you owe them) entries, with a running net balance. Optionally an entry can also be recorded in the main ledger ("মূল ব্যালেন্সেও"). Long-press a person to delete them; swipe an entry to delete it (both with confirmation). |
-| **Backup tab** | Local backup (share sheet), local restore (file picker), Google Drive backup/restore, and a once-a-day automatic Drive backup when already signed in. |
+| **Backup tab** | Password-protected local and Drive backup/restore, plus optional once-a-day encrypted Drive Auto-Backup after explicit opt-in. |
 | **Profile** | Name, phone, photo, PIN on/off, and the lock-timeout setting. |
-| **PDF export** | A PDF report screen exists (date range, preview, share/download, Bengali font embedded) but is currently not linked into the navigation. |
+| **PDF export** | Open from the PDF icon in the Reports header; supports date range, preview, share/download and bundled Bengali font. |
 
 Other facts: dark theme only, portrait orientation only, state management with Riverpod, Bengali font (Noto Sans Bengali) bundled for the PDF.
 
@@ -97,7 +97,7 @@ Dates are stored as **local** ISO-8601 strings with no time-zone suffix (for exa
 |---|---|
 | SQLite | Transactions, categories, debt persons, debt transactions, migration metadata. |
 | SharedPreferences | Profile name/phone/photo path, `pin_enabled` flag, lock timeout, wrong-PIN counters, last auto-backup date. |
-| Secure storage (Android Keystore-backed) | The PIN hash record. |
+| Secure storage (Android Keystore-backed) | PIN hash, explicit Auto-Backup password, and per-file random emergency-backup keys. |
 
 Money calculations and new SQLite writes use integer poisha (`amountPaise`). The legacy decimal `amount` column remains for backward compatibility; v2 rows are backfilled during the v3 migration.
 
@@ -123,8 +123,10 @@ A single JSON file named like `FinanceFlow_Backup_2026-09-30_2015.json` (local t
 }
 ```
 
-Included: all transactions, categories, debt persons, debt transactions, and the profile name and phone.
-**Not** included: the PIN, its hash, lock settings, profile/debt-person photo files, and Google account data. Photo files are stored in app-private storage but are not yet included in backup archives. The JSON backup itself is currently unencrypted.
+Included: all transactions, categories, debt persons, debt transactions, and profile name/phone.
+**Not** included: the PIN, its hash, lock settings, profile/debt-person photo files, and Google account data. Photo files remain device-local and are not included in portable backup archives.
+
+New exports use an encrypted JSON envelope: AES-256-GCM with PBKDF2-HMAC-SHA256 (310,000 iterations), a fresh random salt and nonce. The password is supplied by the user and is not embedded in the file. Legacy plaintext v1/v2 backups remain readable for backward compatibility; keep older files private.
 
 ### Validation (before anything is changed)
 
@@ -135,15 +137,15 @@ Files written by earlier versions of the app (`{"version": 1|2, "transactions": 
 ### Restore
 
 1. The app shows what the file contains and lets you choose **Merge** or **Replace All**. Replace All needs a second explicit confirmation.
-2. **Emergency backup first.** A full backup of the current data is written to the app's private storage (`emergency_backups/`, files named `FinanceFlow_PreRestore_...json`), read back and validated. The latest 5 are kept. If this step fails, the restore is aborted and nothing changes.
+2. **Encrypted emergency backup first.** The current data is encrypted with a fresh random key held in Android secure storage, written to app-private `emergency_backups/`, read back and validated. The latest 5 are kept. If this step fails, restore is aborted and nothing changes.
 3. **One atomic SQLite transaction** performs the restore. Replace All clears the affected tables (children first) and inserts the backup's rows, then checks the row counts inside the transaction. Any failure rolls the whole transaction back, so the database is left exactly as it was.
 4. **Merge** only adds what is missing. Records are matched by ID (categories also by type + name). Existing rows are never overwritten or deleted. **ID conflicts are refused:** if an incoming record has the same ID as an existing one but different content (for transactions: type, category, amount, date, note, `sourceId`; for debt entries: person, type, amount, date, note; for people: name, phone; for categories: type, name), the whole merge is rejected before anything is written, with a message telling the user nothing was changed and suggesting Replace All. Icons and a person's photo path are not compared. This prevents a ledger entry's `sourceId` from attaching to a different existing debt record that happens to share its ID.
 5. After a successful commit the profile name and phone are applied (in merge mode only if currently empty) and all providers are refreshed.
 
 ### Google Drive and local copies
 
-* **Local backup** writes the file to app storage, tries to copy it to `Download/FinanceFlow/` (failure is ignored), and opens the system share sheet.
-* **Drive backup** creates a new uniquely named JSON snapshot in the hidden Drive app-data folder on every upload. Drive Restore paginates the snapshot list and the legacy `financeflow_backup.json` for explicit selection. Automatic daily backup still requires silent Google sign-in and non-empty local data. No existing cloud file is overwritten. Snapshots are not automatically deleted and there is no user-facing remote-delete action yet.
+* **Local backup** creates a password-encrypted file, writes it to app storage, tries to copy it to `Download/FinanceFlow/` (failure is ignored), and opens the system share sheet.
+* **Drive backup** creates a new uniquely named encrypted snapshot in the hidden Drive app-data folder on every upload. Drive Restore paginates the snapshot list and the legacy `financeflow_backup.json` for explicit selection. Optional daily Auto-Backup requires explicit opt-in, a password saved in Android secure storage, silent Google sign-in and non-empty local data. No existing cloud file is overwritten. Snapshots are not automatically deleted and there is no user-facing remote-delete action yet.
 
 Limitations are listed in [Known Limitations](#known-limitations).
 
@@ -389,14 +391,14 @@ How to read a run:
 
 **Backup and security**
 
-* Backup files, emergency backups, the database and preferences are plain, unencrypted data. See [Security Notes](#security-notes).
+* The SQLite database and SharedPreferences remain app-private but are not encrypted at the application layer. New portable backup exports and emergency snapshots are encrypted. Older plaintext backup files remain supported for restore.
 * Emergency backups live in the app's private storage and no screen shows or exports them.
 * Restore atomicity covers the SQLite database. The profile name/phone are applied after it commits; a failure there is ignored.
 * Merge cannot recognise duplicates that have different IDs but the same content. Because ID conflicts are refused for the whole merge, a category renamed on one side (same ID, different name) also blocks a Merge; use Replace All in that case.
-* The profile photo is not backed up, and a debt person's photo only survives a restore if the same file path exists on the new device.
+* Profile and debt-person photo files are not included in portable backups; after moving to another phone, these photos must be selected again.
 * Drive snapshots are retained without automatic cleanup and consume Drive storage. Older app versions cannot see the new snapshots and may still overwrite the old fixed-name backup. The automatic backup only runs when already signed in. No backup format or database schema changes are required.
 * The PIN is 4 digits, there is no biometric unlock, screenshots are not blocked, and turning the PIN off does not ask for it.
-* Android Auto Backup is not disabled; the manifest requests legacy and media storage permissions; the FileProvider path file contains a broad `root-path`.
+* The manifest still contains legacy storage permissions and the FileProvider path configuration needs a separate security review. Unused Android video/audio media permissions have been removed.
 * Release builds use the debug signing key until the release-signing secrets are configured (see above).
 
 **Data and UI**
@@ -405,7 +407,7 @@ How to read a run:
 * Lakh/crore formatting is used only on the debt screens; other screens format amounts themselves.
 * Reports: the totals and savings rate follow the month selected on Home, but the spending breakdown and category details use **all** expense transactions.
 * The Home screen shows a single net debt figure, not separate receivable and payable totals.
-* The PDF export screen is not reachable from the app's navigation.
+* PDF export is linked from Reports; PDF layout and Bengali glyph rendering still need physical-device checks.
 * Debt entries can be deleted but there is no screen to edit them. Debt entries created by older versions with the main-ledger option are not linked to their ledger entry (no `sourceId`), so deleting them does not remove it, and those older ledger entries are **not** protected from editing or deleting.
 * Deleting has confirmations but no undo.
 * The theme refers to a `Syne` font family that is not bundled, so the platform default font is used.
@@ -436,7 +438,9 @@ How to read a run:
 * Backup/restore (versioned JSON, validation, Replace/Merge, emergency backup, atomic restore)
 * PIN security (salted hash in secure storage, legacy PIN migration, wrong-PIN throttling)
 * App Lock (background lock with configurable timeout, privacy cover)
-* Google Drive implementation
+* Google Drive snapshot transport and encrypted manual/opt-in automatic backup implementation
+* Encrypted portable backup and encrypted device-local emergency snapshot implementation
+* PDF export navigation from Reports
 * Google Drive manual verification (connect, upload and use, on a CI-built APK, before the Phase-1 patch)
 * CI infrastructure (GitHub Actions verify/build/size workflow; a previous run passed the required checks)
 * APK size measurement (previous CI run; see [APK size](#apk-size))
