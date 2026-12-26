@@ -149,9 +149,15 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
   Future<void> _setAutoBackup(bool enabled) async {
     if (_busy) return;
     if (!enabled) {
-      await SecureSecretStore().delete(_autoBackupSecretKey);
       final prefs = await SharedPreferences.getInstance();
+      // Disable first so a secure-storage deletion failure cannot leave
+      // automatic uploads enabled.
       await prefs.setBool('auto_backup_enabled', false);
+      try {
+        await SecureSecretStore().delete(_autoBackupSecretKey);
+      } catch (e, st) {
+        appLog('autoBackup.disableSecret', e, st);
+      }
       if (mounted) setState(() {
         _autoBackupEnabled = false;
         _msg = 'Auto-Backup বন্ধ করা হয়েছে।';
