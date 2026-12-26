@@ -64,7 +64,7 @@ Future<void> runAutoBackupIfNeeded(WidgetRef ref) async {
   try {
     final prefs = await SharedPreferences.getInstance();
     if (prefs.getBool('auto_backup_enabled') != true) return;
-    final password = await const SecureSecretStore().read(_autoBackupSecretKey);
+    final password = await SecureSecretStore().read(_autoBackupSecretKey);
     if (password == null || password.length < 8) return;
     final today = DateTime.now().toIso8601String().substring(0, 10);
     if (prefs.getString('last_auto_backup') == today) return;
@@ -149,7 +149,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
   Future<void> _setAutoBackup(bool enabled) async {
     if (_busy) return;
     if (!enabled) {
-      await const SecureSecretStore().delete(_autoBackupSecretKey);
+      await SecureSecretStore().delete(_autoBackupSecretKey);
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool('auto_backup_enabled', false);
       if (mounted) setState(() {
@@ -165,7 +165,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     final password = await _requestBackupPassword(confirm: true);
     if (password == null || !mounted) return;
     try {
-      await const SecureSecretStore().write(_autoBackupSecretKey, password);
+      await SecureSecretStore().write(_autoBackupSecretKey, password);
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool('auto_backup_enabled', true);
       if (!mounted) return;
