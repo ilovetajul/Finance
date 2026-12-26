@@ -350,9 +350,16 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     final mode = await _chooseRestoreMode(parsed);
     if (mode == null || !mounted) return;
 
+    // The pre-restore safety snapshot is also encrypted. This password is
+    // separate from the incoming backup password and is not stored.
+    final emergencyPassword = await _requestBackupPassword(confirm: true);
+    if (emergencyPassword == null || !mounted) return;
+
     setState(() { _busy = true; _msg = null; });
     try {
-      final r = await service.restore(parsed, mode);
+      final r = await service.restore(
+        parsed, mode, emergencyPassword: emergencyPassword,
+      );
       ref.invalidate(transactionsProvider);
       ref.invalidate(categoriesProvider);
       ref.invalidate(debtPersonsProvider);
