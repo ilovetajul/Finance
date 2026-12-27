@@ -240,26 +240,79 @@ class _AddState extends ConsumerState<AddTransactionScreen> {
                             ),
                           ),
                         )
-                      : GridView.builder(
-                  shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 4, mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 0.9),
-                  itemCount: cats.length,
-                  itemBuilder: (_, i) {
-                    final cat = cats[i]; final sel = _selectedCat?.id == cat.id;
-                    return Semantics(
-                       button: true,
-                       selected: sel,
-                       label: '${cat.name} Category',
-                       onTap: () => setState(() => _selectedCat = cat),
-                       child: AnimatedContainer(duration: const Duration(milliseconds: 200),
-                        decoration: BoxDecoration(color: sel ? _col.withValues(alpha: 0.15) : Colors.white.withValues(alpha: 0.04),
-                          border: Border.all(color: sel ? _col : Colors.white.withValues(alpha: 0.07), width: 1.5), borderRadius: BorderRadius.circular(14)),
-                        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                          Text(cat.icon, style: const TextStyle(fontSize: 22)), const SizedBox(height: 4),
-                          Text(cat.name, style: TextStyle(color: sel ? _col : AppColors.textMuted, fontSize: 10, fontWeight: FontWeight.w600),
-                            textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis),
-                        ])));
-                  }),
+                      : LayoutBuilder(
+                          builder: (context, constraints) {
+                            final columns =
+                                constraints.maxWidth < 360 ? 3 : 4;
+                            return GridView.builder(
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                              gridDelegate:
+                                  SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: columns,
+                                mainAxisSpacing: 10,
+                                crossAxisSpacing: 10,
+                                childAspectRatio:
+                                    columns == 3 ? 0.95 : 0.9,
+                              ),
+                              itemCount: cats.length,
+                              itemBuilder: (_, i) {
+                                final cat = cats[i];
+                                final sel = _selectedCat?.id == cat.id;
+                                return Semantics(
+                                  button: true,
+                                  selected: sel,
+                                  label: '${cat.name} Category',
+                                  onTap: () =>
+                                      setState(() => _selectedCat = cat),
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 200),
+                                    decoration: BoxDecoration(
+                                      color: sel
+                                          ? _col.withValues(alpha: 0.15)
+                                          : Colors.white.withValues(alpha: 0.04),
+                                      border: Border.all(
+                                        color: sel
+                                            ? _col
+                                            : Colors.white.withValues(alpha: 0.07),
+                                        width: 1.5,
+                                      ),
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                    child: Column(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Text(
+                                          cat.icon,
+                                          style: const TextStyle(fontSize: 22),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 4,
+                                          ),
+                                          child: Text(
+                                            cat.name,
+                                            style: TextStyle(
+                                              color: sel
+                                                  ? _col
+                                                  : AppColors.textMuted,
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                            textAlign: TextAlign.center,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            );
+                          },
+                        ),
           const SizedBox(height: 20),
           // Note
           const Text('Note', style: TextStyle(color: AppColors.textMuted, fontSize: 12, fontWeight: FontWeight.w600)),
