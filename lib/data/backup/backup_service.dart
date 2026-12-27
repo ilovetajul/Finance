@@ -188,7 +188,9 @@ class BackupService {
     await db.transaction((txn) async {
       tx = await txn.query('transactions', orderBy: 'date ASC, id ASC');
       cats = await txn.query('categories', orderBy: 'position ASC, rowid ASC');
-      persons = await txn.query('debt_persons', orderBy: 'rowid ASC');
+      persons = (await txn.query('debt_persons', orderBy: 'rowid ASC'))
+          .map((row) => Map<String, Object?>.from(row))
+          .toList();
       dtx = await txn.query('debt_transactions', orderBy: 'rowid ASC');
     });
     final prefs = await SharedPreferences.getInstance();
@@ -844,8 +846,12 @@ class BackupService {
       if (ext is! String || !['.jpg', '.jpeg', '.png', '.webp'].contains(ext) || data is! String || data.isEmpty) {
         throw const FormatException('bad media payload');
       }
+      // Reject oversized encoded input before base64Decode allocates the bytes.
+      const maxImageBytes = 10 * 1024 * 1024;
+      const maxBase64Chars = ((maxImageBytes + 2) ~/ 3) * 4;
+      if (data.length > maxBase64Chars) throw const FormatException('media size');
       final bytes = base64Decode(data);
-      if (bytes.isEmpty || bytes.length > 10 * 1024 * 1024) throw const FormatException('media size');
+      if (bytes.isEmpty || bytes.length > maxImageBytes) throw const FormatException('media size');
       totalBytes += bytes.length;
       if (totalBytes > 25 * 1024 * 1024) throw const FormatException('media total size');
       out[key] = {'extension': ext, 'data': data};
