@@ -326,7 +326,7 @@ void main() {
       // emergency backup exists, is valid, and holds the PRE-restore data (A)
       final f = File(report.emergencyBackupPath);
       expect(f.existsSync(), true);
-      final emergency = svc.parse(await f.readAsString());
+      final emergency = await svc.parseEmergencyBackup(f.path);
       expect(emergency.transactions.map((e) => e['id']), contains('onlyA'));
     });
 
