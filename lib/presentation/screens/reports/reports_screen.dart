@@ -476,7 +476,8 @@ class ReportsScreen extends ConsumerWidget {
             );
           },
         ),
-      );
+      ),
+    );
   }
 }
 
