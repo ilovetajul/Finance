@@ -493,6 +493,7 @@ class BackupService {
               : await _merge(txn, b, emergencyPath, restoredMedia);
         });
         await _applySettings(b, mode, restoredMedia);
+        await _cleanupUnusedMedia(restoredMedia);
         return report;
       } catch (_) {
         for (final path in restoredMedia.values) {
@@ -500,7 +501,6 @@ class BackupService {
         }
         rethrow;
       }
-      return report;
     } on BackupException {
       rethrow; // already rolled back; keep the specific message
     } catch (e, st) {
@@ -683,9 +683,12 @@ class BackupService {
   }
 
   Future<void> _applySettings(ParsedBackup b, RestoreMode mode, Map<String, String> media) async {
-    if (b.settings.isEmpty) return;
+    if (b.settings.isEmpty && mode != RestoreMode.replace) return;
     try {
       final prefs = await SharedPreferences.getInstance();
+      if (mode == RestoreMode.replace && !b.settings.containsKey('userPhoto')) {
+        await prefs.remove('user_photo');
+      }
       final map = {'userName': 'user_name', 'userPhone': 'user_phone', 'userPhoto': 'user_photo'};
       for (final e in b.settings.entries) {
         final key = map[e.key];
@@ -698,6 +701,23 @@ class BackupService {
       }
     } catch (e, st) {
       appLog('BackupService._applySettings', e, st); // non-critical
+    }
+  }
+
+  Future<void> _cleanupUnusedMedia(Map<String, String> media) async {
+    if (media.isEmpty) return;
+    final used = <String>{};
+    final prefs = await SharedPreferences.getInstance();
+    final profile = prefs.getString('user_photo');
+    if (profile != null) used.add(profile);
+    final persons = await _helper.getAllPersons();
+    for (final person in persons) {
+      if (person.imagePath != null) used.add(person.imagePath!);
+    }
+    for (final path in media.values) {
+      if (!used.contains(path)) {
+        try { await File(path).delete(); } catch (_) {}
+      }
     }
   }
 
