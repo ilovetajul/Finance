@@ -194,7 +194,7 @@ This is a convenience lock for a personal app, not a hardened security product.
 * A 4-digit PIN has only 10,000 possibilities. If someone obtained the hash, PBKDF2 would not stop an offline guess. The protection comes from keeping the hash in Keystore-backed storage and from throttling.
 * Throttling runs inside the app and its counters live in SharedPreferences. It does not protect against someone with full control of the device.
 * There is no biometric unlock.
-* The SQLite database, SharedPreferences and backup files are **not encrypted**. The PIN lock only guards the app's screens, not the files.
+* The SQLite database and SharedPreferences remain app-private but are not encrypted at the application layer. New portable backup exports and emergency snapshots are encrypted; older plaintext v1/v2 backup files remain supported for import. The PIN lock guards the app's screens, not the raw database files.
 * Screenshots and the recent-apps thumbnail are **not** blocked (no secure-window flag is set). The cover shown when the app leaves the foreground is best-effort; Android may take its snapshot before it is drawn.
 * Turning the PIN off from Profile asks for confirmation but does not ask for the PIN.
 * Android Auto Backup is not disabled. Only the secure-storage file is excluded from it (`backup_rules.xml`, `data_extraction_rules.xml`), so the database and preferences are not excluded from system backups.
