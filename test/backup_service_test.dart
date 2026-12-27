@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:financeflow/data/backup/backup_service.dart';
@@ -103,7 +104,7 @@ void main() {
         () async {
       await seed();
       final j = jsonDecode(await svc.buildBackupJson()) as Map<String, dynamic>;
-      expect(j['backupVersion'], 2);
+      expect(j['backupVersion'], 3);
       expect(j['appName'], 'FinanceFlow');
       expect(j['appVersion'], isNotNull);
       expect(j['schemaVersion'], 3);
@@ -149,6 +150,66 @@ void main() {
       final p = await SharedPreferences.getInstance();
       expect(p.getBool('pin_enabled'), true);
       expect(p.getInt('lock_timeout_seconds'), 300);
+    });
+  });
+
+  group('portable image backup', () {
+    test('profile and debt-person photos are included and restored to managed storage', () async {
+      final docs = Directory('${tmp.path}/docs');
+      final profile = Directory('${docs.path}/financeflow_media/profile');
+      final debt = Directory('${docs.path}/financeflow_media/debt_people');
+      await profile.create(recursive: true);
+      await debt.create(recursive: true);
+      final profileFile = File('${profile.path}/profile.jpg');
+      final debtFile = File('${debt.path}/person.png');
+      await profileFile.writeAsBytes([1, 2, 3, 4]);
+      await debtFile.writeAsBytes([5, 6, 7, 8]);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+        const MethodChannel('plugins.flutter.io/path_provider'),
+        (call) async => docs.path,
+      );
+      addTearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            const MethodChannel('plugins.flutter.io/path_provider'), null));
+      SharedPreferences.setMockInitialValues({
+        'user_name': 'Tajul', 'user_photo': profileFile.path,
+      });
+      await h.insertPerson(DebtPerson(
+        id: 'photo-person', name: 'Photo Person', phone: '017',
+        imagePath: debtFile.path,
+      ));
+
+      final encrypted = await svc.buildEncryptedBackupJson(
+        password: 'portable-safe-passphrase',
+      );
+      expect(encrypted, isNot(contains('profile.jpg')));
+      final parsed = await svc.parseBackup(
+        encrypted, password: 'portable-safe-passphrase',
+      );
+      expect(parsed.mediaFiles.keys, containsAll(['profile', 'debt_person:photo-person']));
+
+      await svc.restore(parsed, RestoreMode.replace);
+      final prefs = await SharedPreferences.getInstance();
+      final restoredProfile = File(prefs.getString('user_photo')!);
+      final restoredPerson = (await h.getAllPersons()).single;
+      final restoredDebtPhoto = File(restoredPerson.imagePath!);
+      expect(await restoredProfile.readAsBytes(), [1, 2, 3, 4]);
+      expect(await restoredDebtPhoto.readAsBytes(), [5, 6, 7, 8]);
+      expect(restoredProfile.path, isNot(profileFile.path));
+      expect(restoredDebtPhoto.path, isNot(debtFile.path));
+    });
+
+    test('images outside the managed media folder are never embedded', () async {
+      final outside = File('${tmp.path}/private.jpg')..writeAsBytesSync([9, 8, 7]);
+      SharedPreferences.setMockInitialValues({'user_photo': outside.path});
+      await h.insertPerson(DebtPerson(
+        id: 'external', name: 'External', phone: '',
+        imagePath: outside.path,
+      ));
+      final parsed = await svc.parse(await svc.buildBackupJson());
+      expect(parsed.mediaFiles, isEmpty);
+      expect(parsed.persons.single['imagePath'], isNull);
     });
   });
 
