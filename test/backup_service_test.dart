@@ -89,7 +89,7 @@ void main() {
       expect(stored['snapshot-1'], full);
       expect(stored['snapshot-2'], partial);
       final restored = svc.parse(await drive.download('snapshot-1'));
-      expect(restored.version, 2);
+      expect(restored.version, 3);
       expect(restored.transactions.length, 3);
       expect(restored.debtTransactions.length, 2);
       expect(svc.parse(await drive.download('snapshot-2')).transactions.length, 1);
@@ -244,7 +244,10 @@ void main() {
 
     test('async parser keeps old plaintext v2 backups readable', () async {
       await seed();
-      final legacyCompatible = await svc.buildBackupJson();
+      final current = jsonDecode(await svc.buildBackupJson()) as Map<String, dynamic>;
+      current['backupVersion'] = 2;
+      current.remove('mediaFiles');
+      final legacyCompatible = jsonEncode(current);
       final parsed = await svc.parseBackup(legacyCompatible);
       expect(parsed.version, 2);
       expect(parsed.transactions.length, 3);
@@ -339,7 +342,7 @@ void main() {
 
     test('newer backup version is rejected with the dedicated message', () async {
       final m = jsonDecode(await validJson()) as Map<String, dynamic>;
-      m['backupVersion'] = 3;
+      m['backupVersion'] = 4;
       expect(() => svc.parse(jsonEncode(m)),
           throwsA(isA<BackupException>().having((e) => e.userMessage, 'msg', Msg.newer)));
     });
