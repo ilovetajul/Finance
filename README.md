@@ -2,7 +2,7 @@
 
 A personal finance manager for Android, built with Flutter. It tracks daily income and expenses, keeps a ledger of money you have lent or borrowed (দেনা-পাওনা), shows simple reports, and can back up and restore all of its data. The interface mixes Bengali and English labels and uses the ৳ (Taka) currency symbol.
 
-> Package ID: `com.ilovetajul.financeflow` · App version: `1.0.0+1` · Database schema version: `3` · Backup format version: `2`
+> Package ID: `com.ilovetajul.financeflow` · App version: `1.0.0+1` · Database schema version: `3` · Backup format version: `3`
 
 ---
 
@@ -87,7 +87,7 @@ Dates are stored as **local** ISO-8601 strings with no time-zone suffix (for exa
 ### Migrations
 
 * **v1 → v2** (`onUpgrade`, additive only): adds `transactions.sourceId`, creates `categories`, `debt_persons`, `debt_transactions`, `app_meta` and the indexes. Existing transaction rows are not modified.
-* **v2 → v3** (`onUpgrade`, additive): adds `amountPaise` integer columns to `transactions` and `debt_transactions`, backfilled from the existing decimal `amount` values. Backup JSON remains compatible with format v2.
+* **v2 → v3** (`onUpgrade`, additive): adds `amountPaise` integer columns to `transactions` and `debt_transactions`, backfilled from the existing decimal `amount` values. Backup format v3 adds encrypted portable profile/debt-person images while retaining v1/v2 restore compatibility.
 * **One-time data copy** (`MigrationService`, run at startup behind a loading/retry screen): copies debt persons, debt transactions and categories that older versions kept in SharedPreferences into SQLite. It validates the data, inserts everything in a single transaction, verifies that every record arrived, and only then records `prefs_migration_v2 = done` in `app_meta`. The old SharedPreferences keys are never deleted. If the migration fails, nothing is marked done and the app shows a retry screen. Debt transactions whose person no longer exists (from an old delete bug) cannot be attached to anyone; they are skipped, left in the old SharedPreferences key, and counted in `app_meta`.
 * A fresh install is seeded with the default categories.
 
@@ -111,7 +111,7 @@ A single JSON file named like `FinanceFlow_Backup_2026-09-30_2015.json` (local t
 
 ```json
 {
-  "backupVersion": 2,
+  "backupVersion": 3,
   "appName": "FinanceFlow",
   "appVersion": "1.0.0",
   "schemaVersion": 3,
@@ -124,13 +124,13 @@ A single JSON file named like `FinanceFlow_Backup_2026-09-30_2015.json` (local t
 ```
 
 Included: all transactions, categories, debt persons, debt transactions, and profile name/phone.
-**Not** included: the PIN, its hash, lock settings, profile/debt-person photo files, and Google account data. Photo files remain device-local and are not included in portable backup archives.
+**Not** included: the PIN, its hash, lock settings, and Google account data. Format v3 includes profile and debt-person photos only when their files are inside the app-managed `financeflow_media/` directory; files are embedded in the encrypted payload, size-limited, and restored under new app-private paths. Older v1/v2 backups without photos remain supported.
 
 New exports use an encrypted JSON envelope: AES-256-GCM with PBKDF2-HMAC-SHA256 (310,000 iterations), a fresh random salt and nonce. The password is supplied by the user and is not embedded in the file. Legacy plaintext v1/v2 backups remain readable for backward compatibility; keep older files private.
 
 ### Validation (before anything is changed)
 
-The file is parsed and checked without touching the database: valid JSON object; integer `backupVersion` (a version newer than 2 is refused with a "newer version" message); required collections present; non-empty, unique IDs; valid type values; finite, non-negative numeric amounts; parseable dates; every debt transaction refers to a person in the file; every `sourceId` refers to a debt transaction in the file. An invalid file shows "Backup file is invalid or incomplete. Your current data has not been changed." (in Bengali).
+The file is parsed and checked without touching the database: valid JSON object; integer `backupVersion` (a version newer than 3 is refused with a "newer version" message); required collections present; non-empty, unique IDs; valid type values; finite, non-negative numeric amounts; parseable dates; every debt transaction refers to a person in the file; every `sourceId` refers to a debt transaction in the file. An invalid file shows "Backup file is invalid or incomplete. Your current data has not been changed." (in Bengali).
 
 Files written by earlier versions of the app (`{"version": 1|2, "transactions": [...]}`) are recognised and upgraded in memory. They contain no debt data, so restoring one never touches the current debt records.
 
@@ -285,7 +285,7 @@ More detail: [`docs/GOOGLE_DRIVE_SETUP.md`](docs/GOOGLE_DRIVE_SETUP.md).
 │   ├── app/                         # theme, bootstrap (DB open + migration, retry screen)
 │   ├── core/                        # money parsing/formatting, safe logger, app info
 │   ├── data/
-│   │   ├── local/                   # database_helper (schema v2), migration_service
+│   │   ├── local/                   # database_helper (schema v3), migration_service
 │   │   ├── backup/                  # backup_service (build, validate, restore)
 │   │   └── security/                # pin_service, app_lock_controller, lock_timeout, secret_store
 │   ├── domain/                      # models (transaction, debt), default categories
@@ -395,7 +395,7 @@ How to read a run:
 * Emergency backups live in the app's private storage and no screen shows or exports them.
 * Restore atomicity covers the SQLite database. The profile name/phone are applied after it commits; a failure there is ignored.
 * Merge cannot recognise duplicates that have different IDs but the same content. Because ID conflicts are refused for the whole merge, a category renamed on one side (same ID, different name) also blocks a Merge; use Replace All in that case.
-* Profile and debt-person photo files are not included in portable backups; after moving to another phone, these photos must be selected again.
+* Format v3 encrypted portable backups include profile and debt-person images from the managed media directory; images outside that directory are intentionally omitted.
 * Drive snapshots are retained without automatic cleanup and consume Drive storage. Older app versions cannot see the new snapshots and may still overwrite the old fixed-name backup. The automatic backup only runs when already signed in. No backup format or database schema changes are required.
 * The PIN is 4 digits, there is no biometric unlock, screenshots are not blocked, and turning the PIN off does not ask for it.
 * The manifest still contains legacy storage permissions and the FileProvider path configuration needs a separate security review. Unused Android video/audio media permissions have been removed.
