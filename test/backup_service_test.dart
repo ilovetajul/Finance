@@ -36,10 +36,18 @@ void main() {
     SharedPreferences.setMockInitialValues({'user_name': 'Tajul', 'user_phone': '0170'});
     h = await openTestDb();
     tmp = Directory.systemTemp.createTempSync('ff_bk');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+      const MethodChannel('plugins.flutter.io/path_provider'),
+      (call) async => '${tmp.path}/docs',
+    );
     secrets = _MemorySecretStore();
     svc = BackupService(helper: h, emergencyDir: () async => tmp, secretStore: secrets);
   });
   tearDown(() async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('plugins.flutter.io/path_provider'), null);
     await DatabaseHelper.resetForTesting();
     if (tmp.existsSync()) tmp.deleteSync(recursive: true);
   });
@@ -164,14 +172,6 @@ void main() {
       final debtFile = File('${debt.path}/person.png');
       await profileFile.writeAsBytes([1, 2, 3, 4]);
       await debtFile.writeAsBytes([5, 6, 7, 8]);
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(
-        const MethodChannel('plugins.flutter.io/path_provider'),
-        (call) async => docs.path,
-      );
-      addTearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(
-            const MethodChannel('plugins.flutter.io/path_provider'), null));
       SharedPreferences.setMockInitialValues({
         'user_name': 'Tajul', 'user_photo': profileFile.path,
       });
@@ -198,6 +198,25 @@ void main() {
       expect(await restoredDebtPhoto.readAsBytes(), [5, 6, 7, 8]);
       expect(restoredProfile.path, isNot(profileFile.path));
       expect(restoredDebtPhoto.path, isNot(debtFile.path));
+    });
+
+    test('oversized base64 media is rejected before decoding', () async {
+      const maxImageBytes = 10 * 1024 * 1024;
+      const maxBase64Chars = ((maxImageBytes + 2) ~/ 3) * 4;
+      final oversized = jsonEncode({
+        'backupVersion': 3,
+        'appName': 'FinanceFlow',
+        'appVersion': '1.0.0',
+        'schemaVersion': 3,
+        'createdAt': DateTime.utc(2026).toIso8601String(),
+        'database': {'transactions': [], 'categories': []},
+        'debt': {'persons': [], 'transactions': []},
+        'settings': {},
+        'mediaFiles': {
+          'profile': {'extension': '.jpg', 'data': 'A' * (maxBase64Chars + 4)},
+        },
+      });
+      expect(() => svc.parse(oversized), throwsA(isA<BackupException>()));
     });
 
     test('images outside the managed media folder are never embedded', () async {
