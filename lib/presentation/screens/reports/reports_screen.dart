@@ -132,23 +132,40 @@ class ReportsScreen extends ConsumerWidget {
                   const SizedBox(height: 24),
 
                   // ── Income / Expense Summary ──
-                  Row(children: [
-                    _SummaryBox(
-                      label: 'Total Income',
-                      value: _fmtShort(income),
-                      color: AppColors.teal,
-                      gradient: AppColors.gradTeal,
-                      arrow: '↑',
-                    ),
-                    const SizedBox(width: 12),
-                    _SummaryBox(
-                      label: 'Total Expense',
-                      value: _fmtShort(expense),
-                      color: AppColors.rose,
-                      gradient: AppColors.gradRose,
-                      arrow: '↓',
-                    ),
-                  ]),
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final incomeCard = _SummaryBox(
+                        label: 'Total Income',
+                        value: _fmtShort(income),
+                        color: AppColors.teal,
+                        gradient: AppColors.gradTeal,
+                        arrow: '↑',
+                      );
+                      final expenseCard = _SummaryBox(
+                        label: 'Total Expense',
+                        value: _fmtShort(expense),
+                        color: AppColors.rose,
+                        gradient: AppColors.gradRose,
+                        arrow: '↓',
+                      );
+                      if (constraints.maxWidth < 380) {
+                        return Column(
+                          children: [
+                            incomeCard,
+                            const SizedBox(height: 12),
+                            expenseCard,
+                          ],
+                        );
+                      }
+                      return Row(
+                        children: [
+                          Expanded(child: incomeCard),
+                          const SizedBox(width: 12),
+                          Expanded(child: expenseCard),
+                        ],
+                      );
+                    },
+                  ),
 
                   const SizedBox(height: 12),
 
@@ -220,10 +237,53 @@ class ReportsScreen extends ConsumerWidget {
                               fontFamily: 'NotoSansBengali',
                             )),
                           const SizedBox(height: 20),
-                          SizedBox(
-                            height: 200,
-                            child: Row(children: [
-                              Expanded(
+                          LayoutBuilder(
+                            builder: (context, constraints) {
+                              final legend = Wrap(
+                                spacing: 12,
+                                runSpacing: 8,
+                                children: expByCategory.entries
+                                    .toList()
+                                    .asMap()
+                                    .entries
+                                    .map((e) {
+                                  final idx = e.key;
+                                  final entry = e.value;
+                                  return Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Container(
+                                        width: 8,
+                                        height: 8,
+                                        decoration: BoxDecoration(
+                                          color: _pieColors[
+                                              idx % _pieColors.length],
+                                          borderRadius:
+                                              BorderRadius.circular(2),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      ConstrainedBox(
+                                        constraints: BoxConstraints(
+                                          maxWidth:
+                                              constraints.maxWidth - 36,
+                                        ),
+                                        child: Text(
+                                          entry.key,
+                                          overflow: TextOverflow.ellipsis,
+                                          maxLines: 2,
+                                          style: const TextStyle(
+                                            color: AppColors.textMuted,
+                                            fontSize: 11,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  );
+                                }).toList(),
+                              );
+                              final chart = SizedBox(
+                                height: 200,
                                 child: PieChart(PieChartData(
                                   sectionsSpace: 3,
                                   centerSpaceRadius: 44,
@@ -252,44 +312,26 @@ class ReportsScreen extends ConsumerWidget {
                                     );
                                   }).toList(),
                                 )),
-                              ),
-                              const SizedBox(width: 16),
-                              Column(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.center,
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.start,
-                                children: expByCategory.entries
-                                    .toList()
-                                    .asMap()
-                                    .entries
-                                    .map((e) {
-                                  final idx = e.key;
-                                  final entry = e.value;
-                                  return Padding(
-                                    padding: const EdgeInsets.only(
-                                        bottom: 6),
-                                    child: Row(children: [
-                                      Container(
-                                        width: 8, height: 8,
-                                        decoration: BoxDecoration(
-                                          color: _pieColors[
-                                              idx % _pieColors.length],
-                                          borderRadius:
-                                              BorderRadius.circular(2),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Text(entry.key,
-                                        style: const TextStyle(
-                                          color: AppColors.textMuted,
-                                          fontSize: 11,
-                                        )),
-                                    ]),
-                                  );
-                                }).toList(),
-                              ),
-                            ]),
+                              );
+                              if (constraints.maxWidth < 380) {
+                                return Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    chart,
+                                    const SizedBox(height: 12),
+                                    legend,
+                                  ],
+                                );
+                              }
+                              return Row(
+                                children: [
+                                  Expanded(child: chart),
+                                  const SizedBox(width: 12),
+                                  Expanded(child: legend),
+                                ],
+                              );
+                            },
                           ),
                         ],
                       ),
@@ -333,33 +375,61 @@ class ReportsScreen extends ConsumerWidget {
                               padding:
                                   const EdgeInsets.only(bottom: 14),
                               child: Column(children: [
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(entry.key,
+                                LayoutBuilder(
+                                  builder: (context, constraints) {
+                                    final amount = Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          _fmtShort(entry.value),
+                                          style: TextStyle(
+                                            color: color,
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w700,
+                                            fontFamily: 'NotoSansBengali',
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          '${(pct * 100).toStringAsFixed(0)}%',
+                                          style: const TextStyle(
+                                            color: AppColors.textMuted,
+                                            fontSize: 11,
+                                          ),
+                                        ),
+                                      ],
+                                    );
+                                    final category = Text(
+                                      entry.key,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
                                         color: AppColors.textPrimary,
                                         fontSize: 13,
                                         fontWeight: FontWeight.w600,
-                                      )),
-                                    Row(children: [
-                                      Text(_fmtShort(entry.value),
-                                        style: TextStyle(
-                                          color: color,
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w700,
-                                          fontFamily: 'NotoSansBengali',
-                                        )),
-                                      const SizedBox(width: 8),
-                                      Text(
-                                        '${(pct * 100).toStringAsFixed(0)}%',
-                                        style: const TextStyle(
-                                          color: AppColors.textMuted,
-                                          fontSize: 11,
-                                        )),
-                                    ]),
-                                  ],
+                                      ),
+                                    );
+                                    if (constraints.maxWidth < 340) {
+                                      return Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          category,
+                                          const SizedBox(height: 4),
+                                          amount,
+                                        ],
+                                      );
+                                    }
+                                    return Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Expanded(child: category),
+                                        const SizedBox(width: 8),
+                                        amount,
+                                      ],
+                                    );
+                                  },
                                 ),
                                 const SizedBox(height: 6),
                                 ClipRRect(
@@ -406,8 +476,7 @@ class ReportsScreen extends ConsumerWidget {
             );
           },
         ),
-      ),
-    );
+      );
   }
 }
 
@@ -424,8 +493,7 @@ class _SummaryBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
-      child: Container(
+    return Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: const Color(0xFF141C2E),
