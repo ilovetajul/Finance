@@ -117,16 +117,78 @@ class _AddState extends ConsumerState<AddTransactionScreen> {
       body: SafeArea(child: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Add Transaction', style: TextStyle(color: AppColors.textPrimary, fontSize: 24, fontWeight: FontWeight.w800, fontFamily: 'NotoSansBengali')),
-              Text('তোমার আয় বা খরচ লিখো', style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
-            ])),
-            GestureDetector(onTap: _openCalc,
-              child: Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(color: AppColors.purple.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.purple.withValues(alpha: 0.3))),
-                child: const Row(children: [Text('🧮', style: TextStyle(fontSize: 16)), SizedBox(width: 6), Text('Calculator', style: TextStyle(color: AppColors.purple, fontSize: 12, fontWeight: FontWeight.w600))]))),
-          ]),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              const title = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Add Transaction',
+                    style: TextStyle(
+                      color: AppColors.textPrimary,
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      fontFamily: 'NotoSansBengali',
+                    ),
+                  ),
+                  Text(
+                    'তোমার আয় বা খরচ লিখো',
+                    style: TextStyle(
+                      color: AppColors.textMuted,
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
+              );
+              final calculator = GestureDetector(
+                onTap: _openCalc,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.purple.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: AppColors.purple.withValues(alpha: 0.3),
+                    ),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('🧮', style: TextStyle(fontSize: 16)),
+                      SizedBox(width: 6),
+                      Text(
+                        'Calculator',
+                        style: TextStyle(
+                          color: AppColors.purple,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+              if (constraints.maxWidth < 360) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    title,
+                    const SizedBox(height: 12),
+                    calculator,
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  const Expanded(child: title),
+                  calculator,
+                ],
+              );
+            },
+          ),
           const SizedBox(height: 24),
           // Type toggle
           Container(padding: const EdgeInsets.all(4),
@@ -253,7 +315,7 @@ class _AddState extends ConsumerState<AddTransactionScreen> {
                                 mainAxisSpacing: 10,
                                 crossAxisSpacing: 10,
                                 childAspectRatio:
-                                    columns == 3 ? 0.95 : 0.9,
+                                    columns == 3 ? 0.72 : 0.9,
                               ),
                               itemCount: cats.length,
                               itemBuilder: (_, i) {
