@@ -178,16 +178,18 @@ class ReportsScreen extends ConsumerWidget {
                       border: Border.all(
                           color: Colors.white.withValues(alpha: 0.06)),
                     ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Column(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final details = Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text('Savings Rate',
+                            const Text(
+                              'Savings Rate',
                               style: TextStyle(
-                                  color: AppColors.textMuted,
-                                  fontSize: 12)),
+                                color: AppColors.textMuted,
+                                fontSize: 12,
+                              ),
+                            ),
                             const SizedBox(height: 4),
                             Text(
                               income > 0
@@ -203,14 +205,32 @@ class ReportsScreen extends ConsumerWidget {
                             Text(
                               'Balance: ${_fmtShort(balance)}',
                               style: const TextStyle(
-                                  color: AppColors.textMuted,
-                                  fontSize: 12),
+                                color: AppColors.textMuted,
+                                fontSize: 12,
+                              ),
                             ),
                           ],
-                        ),
-                        const Text('💎',
-                            style: TextStyle(fontSize: 44)),
-                      ],
+                        );
+                        const gem = Text('💎', style: TextStyle(fontSize: 44));
+                        if (constraints.maxWidth < 380) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              details,
+                              const Align(
+                                alignment: Alignment.centerRight,
+                                child: gem,
+                              ),
+                            ],
+                          );
+                        }
+                        return Row(
+                          children: [
+                            Expanded(child: details),
+                            gem,
+                          ],
+                        );
+                      },
                     ),
                   ),
 
@@ -504,26 +524,38 @@ class _SummaryBox extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(children: [
-              Container(
-                width: 28, height: 28,
-                decoration: BoxDecoration(
-                  gradient: gradient,
-                  borderRadius: BorderRadius.circular(9),
+            Row(
+              children: [
+                Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    gradient: gradient,
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    arrow,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
+                  ),
                 ),
-                alignment: Alignment.center,
-                child: Text(arrow,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
-                  )),
-              ),
-              const SizedBox(width: 8),
-              Text(label,
-                style: const TextStyle(
-                    color: AppColors.textMuted, fontSize: 11)),
-            ]),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    label,
+                    softWrap: true,
+                    style: const TextStyle(
+                      color: AppColors.textMuted,
+                      fontSize: 11,
+                    ),
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 8),
             Text(value,
               style: TextStyle(
