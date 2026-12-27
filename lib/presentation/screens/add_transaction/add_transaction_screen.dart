@@ -154,13 +154,14 @@ class _AddState extends ConsumerState<AddTransactionScreen> {
                       color: AppColors.purple.withValues(alpha: 0.3),
                     ),
                   ),
-                  child: const Row(
+                  child: const Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text('🧮', style: TextStyle(fontSize: 16)),
-                      SizedBox(width: 6),
+                      SizedBox(height: 4),
                       Text(
                         'Calculator',
+                        textAlign: TextAlign.center,
                         style: TextStyle(
                           color: AppColors.purple,
                           fontSize: 12,
@@ -240,8 +241,8 @@ class _AddState extends ConsumerState<AddTransactionScreen> {
                     color: Colors.white.withValues(alpha: 0.04),
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  child: const Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  child: const Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       SizedBox(
                         width: 18,
@@ -251,9 +252,11 @@ class _AddState extends ConsumerState<AddTransactionScreen> {
                           strokeWidth: 2,
                         ),
                       ),
-                      SizedBox(width: 12),
+                      SizedBox(height: 10),
                       Text(
                         'Category লোড হচ্ছে…',
+                        textAlign: TextAlign.center,
+                        softWrap: true,
                         style: TextStyle(color: AppColors.textMuted),
                       ),
                     ],
@@ -315,7 +318,7 @@ class _AddState extends ConsumerState<AddTransactionScreen> {
                                 mainAxisSpacing: 10,
                                 crossAxisSpacing: 10,
                                 childAspectRatio:
-                                    columns == 3 ? 0.72 : 0.9,
+                                    columns == 3 ? 0.62 : 0.9,
                               ),
                               itemCount: cats.length,
                               itemBuilder: (_, i) {
@@ -400,8 +403,27 @@ class _AddState extends ConsumerState<AddTransactionScreen> {
             },
             child: Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.04), borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.white.withValues(alpha: 0.07))),
-              child: Row(children: [const Icon(Icons.calendar_today_rounded, color: AppColors.gold, size: 18), const SizedBox(width: 12),
-                Text('${_date.day}/${_date.month}/${_date.year}', style: const TextStyle(color: AppColors.textPrimary, fontSize: 14))]))),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.calendar_today_rounded,
+                    color: AppColors.gold,
+                    size: 18,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      '${_date.day}/${_date.month}/${_date.year}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ),
+                ],
+              ))),
           const SizedBox(height: 28),
           // Save
           Semantics(
