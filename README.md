@@ -115,7 +115,7 @@ A single JSON file named like `FinanceFlow_Backup_2026-09-30_2015.json` (local t
   "backupVersion": 3,
   "appName": "FinanceFlow",
   "appVersion": "1.0.0",
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "createdAt": "2026-09-30T14:15:00.000Z",
   "timezoneOffsetMinutes": 360,
   "database": { "transactions": [], "categories": [] },
@@ -140,13 +140,13 @@ Files written by earlier versions of the app (`{"version": 1|2, "transactions": 
 1. The app shows what the file contains and lets you choose **Merge** or **Replace All**. Replace All needs a second explicit confirmation.
 2. **Encrypted emergency backup first.** The current data is encrypted with a fresh random key held in Android secure storage, written to app-private `emergency_backups/`, read back and validated. The latest 5 are kept. If this step fails, restore is aborted and nothing changes.
 3. **One atomic SQLite transaction** performs the restore. Replace All clears the affected tables (children first) and inserts the backup's rows, then checks the row counts inside the transaction. Any failure rolls the whole transaction back, so the database is left exactly as it was.
-4. **Merge** only adds what is missing. Records are matched by ID (categories also by type + name). Existing rows are never overwritten or deleted. **ID conflicts are refused:** if an incoming record has the same ID as an existing one but different content (for transactions: type, category, amount, date, note, `sourceId`; for debt entries: person, type, amount, date, note; for people: name, phone; for categories: type, name), the whole merge is rejected before anything is written, with a message telling the user nothing was changed and suggesting Replace All. Icons and a person's photo path are not compared. This prevents a ledger entry's `sourceId` from attaching to a different existing debt record that happens to share its ID.
+4. **Merge** only adds missing records. Records are matched by ID (categories also by type + name). Conflicting financial content is refused atomically. Archive is the one monotonic exception: if either phone has archived a person, Merge keeps that person archived and preserves all their debt and linked ledger history. An older active snapshot cannot silently reactivate an archived person. Icons and device-local photo paths are not compared.
 5. After a successful commit the profile name and phone are applied (in merge mode only if currently empty) and all providers are refreshed.
 
 ### Google Drive and local copies
 
 * **Local backup** creates a password-encrypted file, writes it to app storage, tries to copy it to `Download/FinanceFlow/` (failure is ignored), and opens the system share sheet.
-* **Drive backup** creates a new uniquely named encrypted snapshot in the hidden Drive app-data folder on every upload. Drive Restore paginates the snapshot list and the legacy `financeflow_backup.json` for explicit selection. Optional daily Auto-Backup requires explicit opt-in, a password saved in Android secure storage, silent Google sign-in and non-empty local data. No existing cloud file is overwritten. Snapshots are not automatically deleted and there is no user-facing remote-delete action yet.
+* **Drive backup** creates a new uniquely named encrypted snapshot in the hidden Drive app-data folder on every upload. Drive Restore paginates the snapshot list and the legacy `financeflow_backup.json` for explicit selection. Optional daily Auto-Backup requires explicit opt-in, a password saved in Android secure storage, silent Google sign-in and non-empty local data. No existing cloud file is overwritten. Snapshots are not automatically deleted. To use multiple phones, upload from one phone and restore/merge the selected snapshot on the other; this is manual backup-based transfer/merge, not live real-time synchronisation.
 
 Limitations are listed in [Known Limitations](#known-limitations).
 
@@ -205,10 +205,10 @@ This is a convenience lock for a personal app, not a hardened security product.
 ## Input & data safety
 
 * **Amount parsing** (`Money.parse`) never throws. It accepts plain numbers, decimals, comma-grouped numbers, a leading ৳, and **Bengali digits** (০–৯). It rejects empty input, negative values, text, exponent notation (`1e5`), NaN and Infinity, zero (unless explicitly allowed), and values above 999,999,999.99. Results are rounded to 2 decimals. Invalid input shows a Bengali message instead of a technical error.
-* Add transaction, Edit transaction and the debt-entry form all use this parser.
+* Add transaction, Edit transaction and the debt-entry form all use this parser. Debt principal is mirrored into the main Income/Expense ledger by default, so it contributes to the overall Balance; the form still allows the user to turn that mirror off for an individual entry.
 * **Category vs. type:** in Add, switching Income ↔ Expense clears the selected category, and saving requires a category of the current type that still exists. In Edit, if the type was changed, a new category must be chosen; the old category is never kept silently. Edit applies the same amount rules as Add.
 * **Saving guards:** Add, Edit and the debt form ignore repeated taps while a save is running, and save failures show a friendly message.
-* **Debt deletion:** deleting a person shows their transaction count, outstanding balance and how many linked ledger entries will also be removed. The person, all their debt transactions and those ledger entries are removed in one database transaction; if anything fails, nothing is deleted.
+* **Debt person archive:** long-pressing a person archives them. They disappear from the active list, but all debt transactions and linked main-ledger entries remain intact. The archive marker is included in backups and an archived state wins during cross-device Merge.
 * **Linked entries:** a debt entry and its optional ledger entry are created together in one transaction, and deleting the debt entry removes its ledger entry. The ledger entry cannot be edited or deleted on its own: the UI blocks it, and the transaction provider refuses it by checking the **stored** row (so a stale copy cannot bypass the rule).
 * **Display formatting:** `Money.format` shows Bangladeshi lakh/crore grouping (for example ৳10,00,000) without changing stored values, but it is currently used only on the debt screens.
 
@@ -286,7 +286,7 @@ More detail: [`docs/GOOGLE_DRIVE_SETUP.md`](docs/GOOGLE_DRIVE_SETUP.md).
 │   ├── app/                         # theme, bootstrap (DB open + migration, retry screen)
 │   ├── core/                        # money parsing/formatting, safe logger, app info
 │   ├── data/
-│   │   ├── local/                   # database_helper (schema v3), migration_service
+│   │   ├── local/                   # database_helper (schema v4), migration_service
 │   │   ├── backup/                  # backup_service (build, validate, restore)
 │   │   └── security/                # pin_service, app_lock_controller, lock_timeout, secret_store
 │   ├── domain/                      # models (transaction, debt), default categories
@@ -346,13 +346,13 @@ The database tests use `sqflite_common_ffi`, which needs the SQLite library on t
 | File | Declared cases | What it covers |
 |---|---|---|
 | `money_test.dart` | 9 | Amount parsing (Bengali digits, commas, empty, invalid, zero, negative, too large, rounding) and Bangladeshi number formatting. |
-| `database_test.dart` | 13 | Transaction add/edit/delete; null-note handling; debt balance; foreign key; person cascade delete and rollback; linked ledger entries; atomic debt + ledger insert; v1 → v2 schema migration; SharedPreferences → SQLite migration (including orphans and corrupt data). |
+| `database_test.dart` | 13 | Transaction add/edit/delete; null-note handling; debt balance; foreign key; person archive and history preservation; explicit cascade helper rollback; linked ledger entries; atomic debt + ledger insert; v1 → v2 schema migration; SharedPreferences → SQLite migration (including orphans and corrupt data). |
 | `backup_service_test.dart` | 24 | Backup contents and file name; PIN data never exported; validation (garbage, missing parts, bad amounts/dates/types, duplicate IDs, dangling references, newer version); legacy upgrade; Replace and Merge; emergency backup; rollback on failure; date preservation; **Merge ID conflicts** (same ID with same/different content, `sourceId` pointing at a conflicted record, normal merge, Replace unaffected, per-record-type conflicts, cosmetic differences ignored). |
 | `pin_service_test.dart` | 34 | PBKDF2 test vectors; hash-only storage; legacy-PIN migration and no-lock-out cases; wrong-attempt throttling; missing/unreadable credential; timeout setting. |
 | `app_lock_controller_test.dart` | 30 | Cold start, every timeout at its boundary, clock moved backwards, unlock, setting changes, and the fail-closed state (unreadable settings), including that the controller itself stays locked even if a caller omits the `settingsUnavailable` flag. |
 | `app_lock_widget_test.dart` | 17 | Lock screen and content hiding, background/return behaviour, pushed screens staying covered, legacy PIN, credential-missing notice, throttled input, and fail-closed behaviour when the settings cannot be read (retry, automatic retry, failure while the app is open). |
 | `lock_settings_notifier_test.dart` | 6 | Lock settings loading: PIN disabled/enabled, read failure flagged (never read as "PIN disabled"), recovery. |
-| `debt_linked_transactions_test.dart` | 12 | Debt-linked ledger entries cannot be edited or deleted through the provider (including a stale-copy bypass attempt); ordinary entries still can; deleting the debt entry or person still removes linked entries; Edit screen notice and the swipe-delete guard. |
+| `debt_linked_transactions_test.dart` | 12 | Debt-linked ledger entries cannot be edited or deleted through the provider (including a stale-copy bypass attempt); ordinary entries still can; deleting a debt entry removes its linked entry; archiving a person preserves linked entries; Edit screen notice and the swipe-delete guard. |
 | `app_log_test.dart` | 8 | Privacy-safe error description used for Google sign-in diagnostics (keeps error codes, removes e-mails and tokens, truncates). |
 | **Total** | **153** | **Declared cases only; not executed or passed results.** |
 
@@ -410,7 +410,7 @@ How to read a run:
 * The Home screen shows a single net debt figure, not separate receivable and payable totals.
 * PDF export is linked from Reports; PDF layout and Bengali glyph rendering still need physical-device checks.
 * Debt entries can be deleted but there is no screen to edit them. Debt entries created by older versions with the main-ledger option are not linked to their ledger entry (no `sourceId`), so deleting them does not remove it, and those older ledger entries are **not** protected from editing or deleting.
-* Deleting has confirmations but no undo.
+* Archiving has confirmation; archived people are hidden from the active list. A dedicated archive-management/unarchive screen is not yet implemented.
 * The theme refers to a `Syne` font family that is not bundled, so the platform default font is used.
 * Single currency (৳), dark theme only, portrait only; text is hard-coded (no localization framework).
 
