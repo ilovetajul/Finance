@@ -53,7 +53,7 @@ All items below exist in the code. Navigation: the bottom bar has **Home**, **Ca
 | **Search & History** | Filter by type (সব / আয় / খরচ), category and date; shows totals for the filtered results. |
 | **All transactions** | Full list, opened from Home. |
 | **Reports** | Income, expense, balance and savings rate for the month selected on Home; a spending breakdown pie chart and category details (see the scope note in [Known Limitations](#known-limitations)). |
-| **Debt ledger (দেনা-পাওনা)** | People with name, phone and optional photo. Per-person ledger of "gave" (they owe you) and "received" (you owe them) entries, with a running net balance. Optionally an entry can also be recorded in the main ledger ("মূল ব্যালেন্সেও"). Long-press a person to archive them; their debt history and linked main-ledger entries are preserved. Swipe an entry to delete it (with confirmation). |
+| **Debt ledger (দেনা-পাওনা)** | People with name, phone and optional photo. Per-person ledger of "gave" (they owe you) and "received" (you owe them) entries, with a running net balance. Every debt principal entry is also recorded in the main ledger and contributes to Balance. Long-press a person to archive them; their debt history and linked main-ledger entries are preserved. Swipe an entry to delete it (with confirmation). |
 | **Backup tab** | Password-protected local and Drive backup/restore, plus optional once-a-day encrypted Drive Auto-Backup after explicit opt-in. |
 | **Profile** | Name, phone, photo, PIN on/off, and the lock-timeout setting. |
 | **PDF export** | Open from the PDF icon in the Reports header; supports date range, preview, share/download and bundled Bengali font. |
@@ -205,7 +205,7 @@ This is a convenience lock for a personal app, not a hardened security product.
 ## Input & data safety
 
 * **Amount parsing** (`Money.parse`) never throws. It accepts plain numbers, decimals, comma-grouped numbers, a leading ৳, and **Bengali digits** (০–৯). It rejects empty input, negative values, text, exponent notation (`1e5`), NaN and Infinity, zero (unless explicitly allowed), and values above 999,999,999.99. Results are rounded to 2 decimals. Invalid input shows a Bengali message instead of a technical error.
-* Add transaction, Edit transaction and the debt-entry form all use this parser. Debt principal is mirrored into the main Income/Expense ledger by default, so it contributes to the overall Balance; the form still allows the user to turn that mirror off for an individual entry.
+* Add transaction, Edit transaction and the debt-entry form all use this parser. Every debt principal entry is mirrored into the main Income/Expense ledger, so it contributes to the overall Balance. A "gave" entry becomes an Expense; a "received" entry becomes Income.
 * **Category vs. type:** in Add, switching Income ↔ Expense clears the selected category, and saving requires a category of the current type that still exists. In Edit, if the type was changed, a new category must be chosen; the old category is never kept silently. Edit applies the same amount rules as Add.
 * **Saving guards:** Add, Edit and the debt form ignore repeated taps while a save is running, and save failures show a friendly message.
 * **Debt person archive:** long-pressing a person archives them. They disappear from the active list, but all debt transactions and linked main-ledger entries remain intact. The archive marker is included in backups and an archived state wins during cross-device Merge.
