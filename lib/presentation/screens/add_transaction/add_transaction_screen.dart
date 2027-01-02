@@ -328,49 +328,56 @@ class _AddState extends ConsumerState<AddTransactionScreen> {
                                   button: true,
                                   selected: sel,
                                   label: '${cat.name} Category',
-                                  onTap: () =>
-                                      setState(() => _selectedCat = cat),
-                                  child: AnimatedContainer(
-                                    duration: const Duration(milliseconds: 200),
-                                    decoration: BoxDecoration(
-                                      color: sel
-                                          ? _col.withValues(alpha: 0.15)
-                                          : Colors.white.withValues(alpha: 0.04),
-                                      border: Border.all(
-                                        color: sel
-                                            ? _col
-                                            : Colors.white.withValues(alpha: 0.07),
-                                        width: 1.5,
-                                      ),
+                                  child: Material(
+                                    color: Colors.transparent,
+                                    borderRadius: BorderRadius.circular(14),
+                                    child: InkWell(
                                       borderRadius: BorderRadius.circular(14),
-                                    ),
-                                    child: Column(
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      children: [
-                                        Text(
-                                          cat.icon,
-                                          style: const TextStyle(fontSize: 22),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 4,
+                                      onTap: () =>
+                                          setState(() => _selectedCat = cat),
+                                      child: AnimatedContainer(
+                                        duration: const Duration(milliseconds: 200),
+                                        decoration: BoxDecoration(
+                                          color: sel
+                                              ? _col.withValues(alpha: 0.15)
+                                              : Colors.white.withValues(alpha: 0.04),
+                                          border: Border.all(
+                                            color: sel
+                                                ? _col
+                                                : Colors.white.withValues(alpha: 0.07),
+                                            width: 1.5,
                                           ),
-                                          child: Text(
-                                            cat.name,
-                                            style: TextStyle(
-                                              color: sel
-                                                  ? _col
-                                                  : AppColors.textMuted,
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.w600,
+                                          borderRadius: BorderRadius.circular(14),
+                                        ),
+                                        child: Column(
+                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          children: [
+                                            Text(
+                                              cat.icon,
+                                              style: const TextStyle(fontSize: 22),
                                             ),
-                                            textAlign: TextAlign.center,
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
+                                            const SizedBox(height: 4),
+                                            Padding(
+                                              padding: const EdgeInsets.symmetric(
+                                                horizontal: 4,
+                                              ),
+                                              child: Text(
+                                                cat.name,
+                                                style: TextStyle(
+                                                  color: sel
+                                                      ? _col
+                                                      : AppColors.textMuted,
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                                textAlign: TextAlign.center,
+                                                maxLines: 2,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                      ],
+                                      ),
                                     ),
                                   ),
                                 );
