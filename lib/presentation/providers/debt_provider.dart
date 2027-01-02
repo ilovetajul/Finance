@@ -98,13 +98,11 @@ class DebtPersonNotifier extends StateNotifier<List<DebtPerson>> {
   Future<PersonDeletionSummary> deletionSummary(String personId) =>
       _db.getPersonDeletionSummary(personId);
 
-  /// Deletes the person, ALL their debt transactions and the ledger entries
-  /// generated from them, atomically; then refreshes every dependent provider.
+  /// Archives the person while preserving all historical debt and linked
+  /// main-ledger transactions. The person is hidden from the active list.
   Future<void> deletePerson(String id) async {
-    await _db.deletePersonCascade(id);
+    await _db.archivePerson(id);
     await reload();
-    await _ref.read(debtTransactionsProvider.notifier).reload();
-    _ref.invalidate(transactionsProvider);
   }
 }
 
