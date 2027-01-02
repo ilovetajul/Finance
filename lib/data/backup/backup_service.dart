@@ -598,6 +598,12 @@ class BackupService {
     }
     for (final r in b.persons) {
       await txn.insert('debt_persons', _personWithMedia(r, media), conflictAlgorithm: ConflictAlgorithm.ignore);
+      // Archive is a one-way merge state: an archived copy on either phone
+      // wins, preventing an older active backup from resurrecting the person.
+      if (r['isArchived'] == true) {
+        await txn.update('debt_persons', {'isArchived': 1},
+            where: 'id = ?', whereArgs: [r['id']]);
+      }
     }
     for (final r in b.debtTransactions) {
       await txn.insert('debt_transactions', r, conflictAlgorithm: ConflictAlgorithm.ignore);
@@ -813,6 +819,7 @@ class BackupService {
       'phone': _s(m, 'phone', required: false),
       // Portable backups use a validated media marker, never a foreign absolute path.
       'imagePath': (img is String && img.startsWith('backup-media:')) ? img : null,
+      'isArchived': m['isArchived'] == true,
     };
   }
 
@@ -920,7 +927,7 @@ class BackupService {
       {'id': r['id'], 'name': r['name'], 'icon': r['icon'], 'type': r['type']};
   static Map<String, Object?> _cleanPerson(Map<String, Object?> r) => {
         'id': r['id'], 'name': r['name'], 'phone': r['phone'] ?? '',
-        'imagePath': r['imagePath'],
+        'imagePath': r['imagePath'], 'isArchived': r['isArchived'] == true,
       };
   static Map<String, Object?> _cleanDebtTx(Map<String, Object?> r) => {
         'id': r['id'], 'personId': r['personId'], 'amount': r['amount'],
