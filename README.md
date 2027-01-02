@@ -2,7 +2,7 @@
 
 A personal finance manager for Android, built with Flutter. It tracks daily income and expenses, keeps a ledger of money you have lent or borrowed (দেনা-পাওনা), shows simple reports, and can back up and restore all of its data. The interface mixes Bengali and English labels and uses the ৳ (Taka) currency symbol.
 
-> Package ID: `com.ilovetajul.financeflow` · App version: `1.0.0+1` · Database schema version: `3` · Backup format version: `3`
+> Package ID: `com.ilovetajul.financeflow` · App version: `1.0.0+1` · Database schema version: `4` · Backup format version: `3`
 
 ---
 
@@ -11,7 +11,7 @@ A personal finance manager for Android, built with Flutter. It tracks daily inco
 | Area | Status | Notes |
 |---|---|---|
 | Core app (transactions, categories, debt ledger, reports, search, profile) | Implemented | See [Features](#features). |
-| Local SQLite database (schema v3) with additive migration | Implemented | Integer-poisha columns added through v3 migration; legacy decimal backup format retained. |
+| Local SQLite database (schema v4) with additive migration | Implemented | Integer-poisha columns added through v3 migration; legacy decimal backup format retained. |
 | Full backup / restore (local file) | Encrypted format implemented | AES-256-GCM encrypted exports, password-based restore, legacy plaintext v1/v2 import retained; emergency snapshots use a random key in secure storage. CI verification is current source of truth. |
 | PIN lock with background lock timeout | Implemented | Salted PBKDF2 hash in secure storage. See [Security](#security). |
 | Google Drive backup | Encrypted snapshots implemented | Manual and opt-in daily automatic uploads use encrypted backup envelopes. Auto-backup password is stored only in Android secure storage after explicit opt-in. External Google Cloud OAuth setup is still required. Snapshots are not automatically deleted. |
@@ -53,7 +53,7 @@ All items below exist in the code. Navigation: the bottom bar has **Home**, **Ca
 | **Search & History** | Filter by type (সব / আয় / খরচ), category and date; shows totals for the filtered results. |
 | **All transactions** | Full list, opened from Home. |
 | **Reports** | Income, expense, balance and savings rate for the month selected on Home; a spending breakdown pie chart and category details (see the scope note in [Known Limitations](#known-limitations)). |
-| **Debt ledger (দেনা-পাওনা)** | People with name, phone and optional photo. Per-person ledger of "gave" (they owe you) and "received" (you owe them) entries, with a running net balance. Optionally an entry can also be recorded in the main ledger ("মূল ব্যালেন্সেও"). Long-press a person to delete them; swipe an entry to delete it (both with confirmation). |
+| **Debt ledger (দেনা-পাওনা)** | People with name, phone and optional photo. Per-person ledger of "gave" (they owe you) and "received" (you owe them) entries, with a running net balance. Optionally an entry can also be recorded in the main ledger ("মূল ব্যালেন্সেও"). Long-press a person to archive them; their debt history and linked main-ledger entries are preserved. Swipe an entry to delete it (with confirmation). |
 | **Backup tab** | Password-protected local and Drive backup/restore, plus optional once-a-day encrypted Drive Auto-Backup after explicit opt-in. |
 | **Profile** | Name, phone, photo, PIN on/off, and the lock-timeout setting. |
 | **PDF export** | Open from the PDF icon in the Reports header; supports date range, preview, share/download and bundled Bengali font. |
@@ -88,6 +88,7 @@ Dates are stored as **local** ISO-8601 strings with no time-zone suffix (for exa
 
 * **v1 → v2** (`onUpgrade`, additive only): adds `transactions.sourceId`, creates `categories`, `debt_persons`, `debt_transactions`, `app_meta` and the indexes. Existing transaction rows are not modified.
 * **v2 → v3** (`onUpgrade`, additive): adds `amountPaise` integer columns to `transactions` and `debt_transactions`, backfilled from the existing decimal `amount` values. Backup format v3 adds encrypted portable profile/debt-person images while retaining v1/v2 restore compatibility.
+* **v3 → v4** (`onUpgrade`, additive): adds `debt_persons.isArchived` with a default of `0`. Archiving a person hides them from the active list but preserves every debt transaction and linked main-ledger entry.
 * **One-time data copy** (`MigrationService`, run at startup behind a loading/retry screen): copies debt persons, debt transactions and categories that older versions kept in SharedPreferences into SQLite. It validates the data, inserts everything in a single transaction, verifies that every record arrived, and only then records `prefs_migration_v2 = done` in `app_meta`. The old SharedPreferences keys are never deleted. If the migration fails, nothing is marked done and the app shows a retry screen. Debt transactions whose person no longer exists (from an old delete bug) cannot be attached to anyone; they are skipped, left in the old SharedPreferences key, and counted in `app_meta`.
 * A fresh install is seeded with the default categories.
 
