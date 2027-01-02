@@ -838,8 +838,7 @@ class DebtManagementScreen extends ConsumerWidget {
           content: Text(
             '"${person.name}"-এর ${summary.debtTransactionCount}টি লেনদেন আছে। '
             '$balanceText।\n\n'
-            '${person.name} এবং তার সব লেনদেন স্থায়ীভাবে মুছে যাবে।'
-            '${summary.linkedLedgerCount > 0 ? "\nমূল ব্যালেন্সে যুক্ত হওয়া ${summary.linkedLedgerCount}টি এন্ট্রিও মুছবে।" : ""}',
+            'ব্যক্তিটি সক্রিয় তালিকা থেকে আর্কাইভ হবে। তার দেনা-পাওনার সব হিসাব এবং মূল ব্যালেন্সের সংযুক্ত লেনদেন অক্ষত থাকবে.',
             style: const TextStyle(
               color: AppColors.textMuted,
               fontSize: 13,
