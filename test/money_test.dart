@@ -30,6 +30,14 @@ void main() {
       expect(Money.parse('0', allowZero: true).value, 0);
     });
 
+    test('maximum accepted amount converts to exact integer poisha', () {
+      final result = Money.parse('999999999.99');
+      expect(result.isValid, true);
+      expect(Money.toMinorUnits(result.value!), 99999999999);
+      expect(Money.fromMinorUnits(99999999999), 999999999.99);
+      expect(Money.sum([999999999.99, 0.01]), 1000000000.0);
+    });
+
     test('rejects extremely large values', () {
       expect(Money.parse('1000000000').error, Money.errTooLarge);
       expect(Money.parse('999999999.99').value, 999999999.99);

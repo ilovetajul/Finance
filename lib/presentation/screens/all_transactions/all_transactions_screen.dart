@@ -15,7 +15,8 @@ class AllTransactionsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final selectedMonth = ref.watch(selectedMonthProvider);
-    final filtered      = ref.watch(filteredTransactionsProvider);
+    final transactionsAsync = ref.watch(transactionsProvider);
+    final filtered = ref.watch(filteredTransactionsProvider);
     final months = ['জানুয়ারি','ফেব্রুয়ারি','মার্চ','এপ্রিল','মে','জুন','জুলাই','আগস্ট','সেপ্টেম্বর','অক্টোবর','নভেম্বর','ডিসেম্বর'];
 
     final totalIncome  = Money.sum(filtered.where((t) => t.type == TransactionType.income).map((t) => t.amount));
@@ -35,7 +36,7 @@ class AllTransactionsScreen extends ConsumerWidget {
         backgroundColor: AppColors.bg,
         title: Text(
           '${months[selectedMonth.month - 1]} ${selectedMonth.year}',
-          style: const TextStyle(color: AppColors.textPrimary, fontFamily: 'Syne', fontWeight: FontWeight.w700),
+          style: const TextStyle(color: AppColors.textPrimary, fontFamily: 'NotoSansBengali', fontWeight: FontWeight.w700),
         ),
         leading: IconButton(
           onPressed: () => Navigator.pop(context),
@@ -46,7 +47,37 @@ class AllTransactionsScreen extends ConsumerWidget {
             child: Center(child: Text('${filtered.length} টি', style: const TextStyle(color: AppColors.gold, fontSize: 13)))),
         ],
       ),
-      body: filtered.isEmpty
+      body: transactionsAsync.when(
+        loading: () => const Center(
+          child: CircularProgressIndicator(color: AppColors.gold),
+        ),
+        error: (error, stackTrace) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.error_outline_rounded,
+                  color: AppColors.rose,
+                  size: 40,
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'লেনদেন লোড করা যায়নি।',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: AppColors.textPrimary),
+                ),
+                const SizedBox(height: 12),
+                TextButton(
+                  onPressed: () => ref.invalidate(transactionsProvider),
+                  child: const Text('আবার চেষ্টা করুন'),
+                ),
+              ],
+            ),
+          ),
+        ),
+        data: (_) => filtered.isEmpty
           ? const Center(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
               Text('💰', style: TextStyle(fontSize: 48)),
               SizedBox(height: 16),
@@ -57,12 +88,26 @@ class AllTransactionsScreen extends ConsumerWidget {
               // Summary strip
               Container(margin: const EdgeInsets.fromLTRB(16, 8, 16, 0), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 decoration: BoxDecoration(color: const Color(0xFF141C2E), borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.white.withValues(alpha: 0.06))),
-                child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-                  _Chip(label: 'আয়',      value: totalIncome,              color: AppColors.teal),
+                child: Row(children: [
+                  Expanded(child: _Chip(
+                    label: 'আয়',
+                    value: totalIncome,
+                    color: AppColors.teal,
+                  )),
                   Container(width: 1, height: 30, color: Colors.white12),
-                  _Chip(label: 'খরচ',     value: totalExpense,             color: AppColors.rose),
+                  Expanded(child: _Chip(
+                    label: 'খরচ',
+                    value: totalExpense,
+                    color: AppColors.rose,
+                  )),
                   Container(width: 1, height: 30, color: Colors.white12),
-                  _Chip(label: 'ব্যালেন্স', value: totalIncome - totalExpense, color: totalIncome >= totalExpense ? AppColors.gold : AppColors.rose),
+                  Expanded(child: _Chip(
+                    label: 'ব্যালেন্স',
+                    value: totalIncome - totalExpense,
+                    color: totalIncome >= totalExpense
+                        ? AppColors.gold
+                        : AppColors.rose,
+                  )),
                 ])),
 
               // Hint
@@ -98,6 +143,7 @@ class AllTransactionsScreen extends ConsumerWidget {
                 ),
               ),
             ]),
+      ),
     );
   }
 }
@@ -107,9 +153,25 @@ class _Chip extends StatelessWidget {
   const _Chip({required this.label, required this.value, required this.color});
   @override
   Widget build(BuildContext context) => Column(children: [
-    Text(label, style: const TextStyle(color: AppColors.textDim, fontSize: 11)),
+    Text(
+      label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: const TextStyle(color: AppColors.textDim, fontSize: 11),
+    ),
     const SizedBox(height: 2),
-    Text('৳${value.toStringAsFixed(0)}', style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w700, fontFamily: 'Syne')),
+    FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        '৳${value.toStringAsFixed(0)}',
+        style: TextStyle(
+          color: color,
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          fontFamily: 'NotoSansBengali',
+        ),
+      ),
+    ),
   ]);
 }
 
@@ -142,7 +204,7 @@ class _TxTile extends ConsumerWidget {
             backgroundColor: const Color(0xFF141C2E),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
             title: const Text('Delete করবে?',
-              style: TextStyle(color: AppColors.textPrimary, fontFamily: 'Syne', fontWeight: FontWeight.w700)),
+              style: TextStyle(color: AppColors.textPrimary, fontFamily: 'NotoSansBengali', fontWeight: FontWeight.w700)),
             content: Text('"${tx.note}" — ৳${tx.amount.toStringAsFixed(0)}',
               style: const TextStyle(color: AppColors.textMuted, fontSize: 13)),
             actions: [
@@ -162,7 +224,10 @@ class _TxTile extends ConsumerWidget {
         );
       },
       onDismissed: (direction) => ref.read(transactionsProvider.notifier).remove(tx.id),
-      child: GestureDetector(
+      child: Semantics(
+        button: true,
+        label: '${tx.note}, ${tx.category}, ${isIncome ? 'আয়' : 'খরচ'}, ${tx.amount.toStringAsFixed(0)} টাকা',
+        hint: 'সম্পাদনা করতে চেপে ধরে রাখুন। মুছতে বামে সোয়াইপ করুন।',
         onLongPress: () => Navigator.push(context, MaterialPageRoute(builder: (_) => EditTransactionScreen(transaction: tx))),
         child: Container(
           margin: const EdgeInsets.only(bottom: 8), padding: const EdgeInsets.all(14),
@@ -176,12 +241,35 @@ class _TxTile extends ConsumerWidget {
               child: Center(child: Text(tx.icon, style: const TextStyle(fontSize: 18)))),
             const SizedBox(width: 12),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(tx.note, style: const TextStyle(color: AppColors.textPrimary, fontSize: 13, fontWeight: FontWeight.w600)),
+              Text(
+            tx.note,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppColors.textPrimary,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
               Text('${tx.category} · ${tx.date.day}/${tx.date.month}/${tx.date.year}',
                 style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
             ])),
-            Text('${isIncome ? '+' : '-'}৳${tx.amount.toStringAsFixed(0)}',
-              style: TextStyle(color: isIncome ? AppColors.teal : AppColors.rose, fontSize: 14, fontWeight: FontWeight.w700, fontFamily: 'Syne')),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 112),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Text(
+                  '${isIncome ? '+' : '-'}৳${tx.amount.toStringAsFixed(0)}',
+                  style: TextStyle(
+                    color: isIncome ? AppColors.teal : AppColors.rose,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    fontFamily: 'NotoSansBengali',
+                  ),
+                ),
+              ),
+            ),
           ]),
         ),
       ),

@@ -167,7 +167,7 @@ class _SecurityUnavailableScreen extends StatelessWidget {
                         color: AppColors.textPrimary,
                         fontSize: 17,
                         fontWeight: FontWeight.w800,
-                        fontFamily: 'Syne')),
+                        fontFamily: 'NotoSansBengali')),
                 const SizedBox(height: 10),
                 const Text(
                     'আপনার ডেটা সুরক্ষিত রাখতে অ্যাপ লক করে রাখা হয়েছে। আবার চেষ্টা করুন।',
@@ -321,7 +321,7 @@ class _PinEntryScreenState extends ConsumerState<PinEntryScreen> {
         alignment: Alignment.center,
         child: Text(label, style: const TextStyle(
           color: AppColors.textPrimary, fontSize: 24,
-          fontWeight: FontWeight.w700, fontFamily: 'Syne',
+          fontWeight: FontWeight.w700, fontFamily: 'NotoSansBengali',
         )),
       ),
     );
@@ -358,7 +358,7 @@ class _PinEntryScreenState extends ConsumerState<PinEntryScreen> {
             Text(
               profile.name.isNotEmpty ? 'স্বাগতম, ${profile.name}!' : 'FinanceFlow',
               style: const TextStyle(color: AppColors.textPrimary, fontSize: 20,
-                  fontWeight: FontWeight.w800, fontFamily: 'Syne'),
+                  fontWeight: FontWeight.w800, fontFamily: 'NotoSansBengali'),
             ),
             const SizedBox(height: 8),
             Text(

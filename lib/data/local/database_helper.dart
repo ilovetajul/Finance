@@ -160,7 +160,7 @@ class _CategoryState {
 class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._internal();
   static Database? _db;
-  static const int schemaVersion = 3;
+  static const int schemaVersion = 4;
   static const String fileName = 'financeflow.db';
 
   DatabaseHelper._internal();
@@ -213,6 +213,7 @@ class DatabaseHelper {
     ''');
     await _createV2Tables(db);
     await _migrateTo3(db);
+    await _migrateTo4(db);
     // Fresh install: nothing to migrate from SharedPreferences for debt, but
     // MigrationService still decides that (it checks for old data first).
   }
@@ -226,6 +227,9 @@ class DatabaseHelper {
           break;
         case 3:
           await _migrateTo3(db);
+          break;
+        case 4:
+          await _migrateTo4(db);
           break;
         default:
           throw StateError('Missing migration to version $v');
@@ -254,6 +258,12 @@ class DatabaseHelper {
       SET amountPaise = CAST(ROUND(amount * 100) AS INTEGER)
       WHERE amountPaise IS NULL
     ''');
+  }
+
+  /// v3 → v4. Archive is a reversible, non-destructive state; no ledger rows
+  /// or debt transactions are removed.
+  static Future<void> _migrateTo4(Database db) async {
+    await db.execute('ALTER TABLE debt_persons ADD COLUMN isArchived INTEGER NOT NULL DEFAULT 0');
   }
 
   static Future<void> _createV2Tables(Database db) async {
@@ -312,6 +322,12 @@ class DatabaseHelper {
         conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
+  static void _validateMoneyAmount(double amount) {
+    if (!amount.isFinite || amount < 0 || amount > Money.maxAmount) {
+      throw ArgumentError.value(amount, 'amount', 'Outside supported money range');
+    }
+  }
+
   // ── transactions (existing API kept) ──────────────────────────────────────
   Future<List<model.Transaction>> getAllTransactions() async {
     final db = await database;
@@ -319,21 +335,48 @@ class DatabaseHelper {
     return maps.map(model.Transaction.fromJson).toList();
   }
 
+  /// Inserts a new ledger row. Duplicate IDs are rejected rather than
+  /// replacing an existing row (which could silently overwrite financial data
+  /// or a debt-linked ledger entry).
   Future<void> insertTransaction(model.Transaction tx) async {
+    _validateMoneyAmount(tx.amount);
     final db = await database;
     await db.insert('transactions', tx.toJson(),
-        conflictAlgorithm: ConflictAlgorithm.replace);
+        conflictAlgorithm: ConflictAlgorithm.abort);
   }
 
+  /// Updates only ordinary ledger rows. Debt-linked rows are owned by the
+  /// debt transaction and must be changed through the debt workflow.
   Future<void> updateTransaction(model.Transaction tx) async {
+    _validateMoneyAmount(tx.amount);
     final db = await database;
-    await db.update('transactions', tx.toJson(),
-        where: 'id = ?', whereArgs: [tx.id]);
+    await db.transaction((txn) async {
+      final rows = await txn.query('transactions',
+          columns: ['sourceId'], where: 'id = ?', whereArgs: [tx.id], limit: 1);
+      if (rows.isNotEmpty && rows.first['sourceId'] != null) {
+        throw StateError('Debt-linked ledger rows must be updated through debt transactions');
+      }
+      if (rows.isNotEmpty) {
+        final row = tx.toJson()..['sourceId'] = null;
+        await txn.update('transactions', row,
+            where: 'id = ? AND sourceId IS NULL', whereArgs: [tx.id]);
+      }
+    });
   }
 
+  /// Deletes only ordinary ledger rows. Linked rows are deleted atomically
+  /// with their owning debt transaction by [deleteDebtTransaction].
   Future<void> deleteTransaction(String id) async {
     final db = await database;
-    await db.delete('transactions', where: 'id = ?', whereArgs: [id]);
+    await db.transaction((txn) async {
+      final rows = await txn.query('transactions',
+          columns: ['sourceId'], where: 'id = ?', whereArgs: [id], limit: 1);
+      if (rows.isNotEmpty && rows.first['sourceId'] != null) {
+        throw StateError('Debt-linked ledger rows must be deleted through debt transactions');
+      }
+      await txn.delete('transactions',
+          where: 'id = ? AND sourceId IS NULL', whereArgs: [id]);
+    });
   }
 
   /// True if the STORED row [id] was generated from a debt transaction. Used as the
@@ -345,18 +388,15 @@ class DatabaseHelper {
     return rows.isNotEmpty && rows.first['sourceId'] != null;
   }
 
-  /// Kept for compatibility. Prefer BackupService.restore (atomic, validated).
-  Future<void> deleteAll() async {
-    final db = await database;
-    await db.delete('transactions');
-  }
-
+  /// Inserts a collection without silently replacing an existing ledger row.
+  /// Callers that need replace semantics must use BackupService.restore, which
+  /// validates the complete backup and applies it atomically.
   Future<void> insertAll(List<model.Transaction> txs) async {
     final db = await database;
     final batch = db.batch();
     for (final tx in txs) {
       batch.insert('transactions', tx.toJson(),
-          conflictAlgorithm: ConflictAlgorithm.replace);
+          conflictAlgorithm: ConflictAlgorithm.abort);
     }
     await batch.commit(noResult: true);
   }
@@ -625,6 +665,13 @@ class DatabaseHelper {
   // ── debt ──────────────────────────────────────────────────────────────────
   Future<List<DebtPerson>> getAllPersons() async {
     final db = await database;
+    final rows = await db.query('debt_persons',
+        where: 'isArchived = 0', orderBy: 'rowid ASC');
+    return rows.map(DebtPerson.fromJson).toList();
+  }
+
+  Future<List<DebtPerson>> getAllPersonsIncludingArchived() async {
+    final db = await database;
     final rows = await db.query('debt_persons', orderBy: 'rowid ASC');
     return rows.map(DebtPerson.fromJson).toList();
   }
@@ -643,14 +690,27 @@ class DatabaseHelper {
 
   Future<void> updatePerson(DebtPerson p) async {
     final db = await database;
-    await db.update('debt_persons', p.toJson(),
-        where: 'id = ?', whereArgs: [p.id]);
+    final changed = await db.update('debt_persons', p.toJson(),
+        where: 'id = ? AND isArchived = 0', whereArgs: [p.id]);
+    if (changed != 1) throw StateError('active person not found');
+  }
+
+  /// Archives a person without deleting any debt or linked main-ledger rows.
+  /// The archived marker is monotonic here; restoring a backup never silently
+  /// reactivates a person archived on another device.
+  Future<void> archivePerson(String personId) async {
+    final db = await database;
+    final changed = await db.update('debt_persons', {'isArchived': 1},
+        where: 'id = ? AND isArchived = 0', whereArgs: [personId]);
+    if (changed != 1) throw StateError('active person not found');
   }
 
   /// Inserts a debt transaction and (optionally) its mirror ledger entry in
   /// ONE database transaction: both are saved or neither is.
   Future<void> insertDebtTransaction(DebtTransaction t,
       {model.Transaction? mirror}) async {
+    _validateMoneyAmount(t.amount);
+    if (mirror != null) _validateMoneyAmount(mirror.amount);
     final db = await database;
     await db.transaction((txn) async {
       await txn.insert('debt_transactions', t.toJson(),

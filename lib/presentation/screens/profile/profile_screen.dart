@@ -215,7 +215,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         backgroundColor: const Color(0xFF141C2E),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text('PIN বন্ধ করবে?',
-            style: TextStyle(color: AppColors.textPrimary, fontFamily: 'Syne', fontWeight: FontWeight.w700)),
+            style: TextStyle(color: AppColors.textPrimary, fontFamily: 'NotoSansBengali', fontWeight: FontWeight.w700)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -286,7 +286,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       appBar: AppBar(
         backgroundColor: AppColors.bg,
         title: const Text('Profile & Security',
-            style: TextStyle(color: AppColors.textPrimary, fontFamily: 'Syne', fontWeight: FontWeight.w700, fontSize: 18)),
+            style: TextStyle(color: AppColors.textPrimary, fontFamily: 'NotoSansBengali', fontWeight: FontWeight.w700, fontSize: 18)),
         leading: IconButton(onPressed: () => Navigator.pop(context),
           icon: const Icon(Icons.arrow_back_ios_rounded, color: AppColors.textPrimary)),
       ),
@@ -362,13 +362,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               child: _saving
                   ? const CircularProgressIndicator(color: Colors.white, strokeWidth: 2)
                   : const Text('Profile সেভ করো',
-                      style: TextStyle(color: Color(0xFF0A0E1A), fontSize: 15, fontWeight: FontWeight.w800, fontFamily: 'Syne')),
+                      style: TextStyle(color: Color(0xFF0A0E1A), fontSize: 15, fontWeight: FontWeight.w800, fontFamily: 'NotoSansBengali')),
             ),
           ),
           const SizedBox(height: 32),
           const Divider(color: Colors.white12),
           const SizedBox(height: 24),
-          const Text('নিরাপত্তা', style: TextStyle(color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.w800, fontFamily: 'Syne')),
+          const Text('নিরাপত্তা', style: TextStyle(color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.w800, fontFamily: 'NotoSansBengali')),
           const SizedBox(height: 4),
           const Text('PIN দিয়ে অ্যাপ লক করো', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
           const SizedBox(height: 16),
@@ -462,7 +462,7 @@ class _PinDialogState extends State<_PinDialog> {
     return AlertDialog(
       backgroundColor: const Color(0xFF141C2E),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      title: Text(widget.title, style: const TextStyle(color: AppColors.textPrimary, fontFamily: 'Syne', fontWeight: FontWeight.w700, fontSize: 16)),
+      title: Text(widget.title, style: const TextStyle(color: AppColors.textPrimary, fontFamily: 'NotoSansBengali', fontWeight: FontWeight.w700, fontSize: 16)),
       content: Column(mainAxisSize: MainAxisSize.min, children: [
         Text(widget.subtitle, style: const TextStyle(color: AppColors.textMuted, fontSize: 13)),
         const SizedBox(height: 20),

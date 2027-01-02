@@ -9,16 +9,19 @@ class DebtPerson {
   final String name;
   final String phone;
   final String? imagePath;
+  final bool isArchived;
 
   DebtPerson({
     required this.id,
     required this.name,
     required this.phone,
     this.imagePath,
+    this.isArchived = false,
   });
 
   Map<String, dynamic> toJson() => {
     'id': id, 'name': name, 'phone': phone, 'imagePath': imagePath,
+    'isArchived': isArchived ? 1 : 0,
   };
 
   factory DebtPerson.fromJson(Map<String, dynamic> j) => DebtPerson(
@@ -26,6 +29,7 @@ class DebtPerson {
     name: j['name'] as String,
     phone: (j['phone'] as String?) ?? '',
     imagePath: j['imagePath'] as String?,
+    isArchived: j['isArchived'] == true || j['isArchived'] == 1,
   );
 }
 

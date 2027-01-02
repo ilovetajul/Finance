@@ -28,7 +28,7 @@ class AllTransactionsScreen extends ConsumerWidget {
           '${months[selectedMonth.month - 1]} ${selectedMonth.year}',
           style: const TextStyle(
             color: AppColors.textPrimary,
-            fontFamily: 'Syne',
+            fontFamily: 'NotoSansBengali',
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -171,7 +171,7 @@ class _DeleteableTile extends ConsumerWidget {
             title: const Text('Delete করবে?',
               style: TextStyle(
                 color: AppColors.textPrimary,
-                fontFamily: 'Syne',
+                fontFamily: 'NotoSansBengali',
                 fontWeight: FontWeight.w700,
               )),
             content: Text('"${tx.note}" — ৳${tx.amount.toStringAsFixed(0)}',
@@ -249,7 +249,7 @@ class _DeleteableTile extends ConsumerWidget {
               color: isIncome ? AppColors.teal : AppColors.rose,
               fontSize: 14,
               fontWeight: FontWeight.w700,
-              fontFamily: 'Syne',
+              fontFamily: 'NotoSansBengali',
             ),
           ),
         ]),

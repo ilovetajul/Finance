@@ -25,6 +25,7 @@
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -33,6 +34,8 @@ import '../../core/app_info.dart';
 import '../../core/app_log.dart';
 import '../../core/money.dart';
 import '../local/database_helper.dart';
+import 'backup_encryption_service.dart';
+import '../security/secret_store.dart';
 
 enum RestoreMode { replace, merge }
 
@@ -111,6 +114,7 @@ class ParsedBackup {
   final List<Map<String, Object?>> persons;
   final List<Map<String, Object?>> debtTransactions;
   final Map<String, String> settings;
+  final Map<String, Map<String, String>> mediaFiles;
   final bool includesCategories;
   final bool includesDebt;
   ParsedBackup({
@@ -123,6 +127,7 @@ class ParsedBackup {
     required this.persons,
     required this.debtTransactions,
     required this.settings,
+    this.mediaFiles = const {},
     required this.includesCategories,
     required this.includesDebt,
   });
@@ -146,14 +151,19 @@ class RestoreReport {
 }
 
 class BackupService {
-  static const int currentVersion = 2;
+  static const int currentVersion = 3;
 
   final DatabaseHelper _helper;
   final Future<Directory> Function() _emergencyDir;
+  final SecretStore _secretStore;
 
-  BackupService({DatabaseHelper? helper, Future<Directory> Function()? emergencyDir})
-      : _helper = helper ?? DatabaseHelper.instance,
-        _emergencyDir = emergencyDir ?? _defaultEmergencyDir;
+  BackupService({
+    DatabaseHelper? helper,
+    Future<Directory> Function()? emergencyDir,
+    SecretStore? secretStore,
+  })  : _helper = helper ?? DatabaseHelper.instance,
+        _emergencyDir = emergencyDir ?? _defaultEmergencyDir,
+        _secretStore = secretStore ?? SecureSecretStore();
 
   static Future<Directory> _defaultEmergencyDir() async {
     final base = await getApplicationDocumentsDirectory();
@@ -178,16 +188,41 @@ class BackupService {
     await db.transaction((txn) async {
       tx = await txn.query('transactions', orderBy: 'date ASC, id ASC');
       cats = await txn.query('categories', orderBy: 'position ASC, rowid ASC');
-      persons = await txn.query('debt_persons', orderBy: 'rowid ASC');
+      persons = (await txn.query('debt_persons', orderBy: 'rowid ASC'))
+          .map((row) => Map<String, Object?>.from(row))
+          .toList();
       dtx = await txn.query('debt_transactions', orderBy: 'rowid ASC');
     });
     final prefs = await SharedPreferences.getInstance();
+    final mediaFiles = <String, Map<String, String>>{};
     final settings = <String, String>{
       if ((prefs.getString('user_name') ?? '').isNotEmpty)
         'userName': prefs.getString('user_name')!,
       if ((prefs.getString('user_phone') ?? '').isNotEmpty)
         'userPhone': prefs.getString('user_phone')!,
     };
+    final profilePath = prefs.getString('user_photo');
+    if (profilePath != null) {
+      final media = await _encodeManagedImage(profilePath);
+      if (media != null) {
+        mediaFiles['profile'] = media;
+        settings['userPhoto'] = 'backup-media:profile';
+      }
+    }
+    for (final person in persons) {
+      final id = person['id'];
+      final path = person['imagePath'];
+      if (id is String && path is String) {
+        final media = await _encodeManagedImage(path);
+        if (media != null) {
+          final key = 'debt_person:$id';
+          mediaFiles[key] = media;
+          person['imagePath'] = 'backup-media:$key';
+        } else {
+          person['imagePath'] = null;
+        }
+      }
+    }
     return jsonEncode({
       'backupVersion': currentVersion,
       'appName': AppInfo.name,
@@ -204,7 +239,45 @@ class BackupService {
         'transactions': dtx.map(_cleanDebtTx).toList(),
       },
       'settings': settings,
+      'mediaFiles': mediaFiles,
     });
+  }
+
+  /// Builds a portable encrypted backup. The password is supplied by the UI
+  /// and is deliberately never persisted by BackupService.
+  Future<String> buildEncryptedBackupJson({
+    required String password,
+    DateTime? now,
+  }) async {
+    final plaintext = await buildBackupJson(now: now);
+    return BackupEncryptionService().encrypt(plaintext, password);
+  }
+
+  /// Decodes either a new encrypted envelope or a supported legacy plaintext
+  /// backup. Decryption and parsing complete before any restore/database call.
+  Future<ParsedBackup> parseBackup(
+    String content, {
+    String? password,
+  }) async {
+    try {
+      final decoded = jsonDecode(content);
+      if (decoded is Map && decoded['format'] == 'financeflow-encrypted-backup') {
+        if (password == null || password.length < 8) {
+          throw BackupException('Encrypted backup খুলতে সঠিক backup password দিন।');
+        }
+        final plaintext = await BackupEncryptionService().decrypt(content, password);
+        return parse(plaintext);
+      }
+      // Existing v1/v2 plaintext backups remain readable for migration.
+      return parse(content);
+    } on BackupException {
+      rethrow;
+    } on BackupDecryptionException {
+      throw BackupException('Backup password সঠিক নয় অথবা ফাইলটি পরিবর্তিত হয়েছে।');
+    } catch (e, st) {
+      appLog('BackupService.parseBackup', e, st);
+      throw BackupException(Msg.invalid, e);
+    }
   }
 
   Future<bool> hasAnyData() async {
@@ -230,7 +303,7 @@ class BackupService {
         final v = root['backupVersion'];
         if (v is! int || v < 1) throw const FormatException('backupVersion');
         if (v > currentVersion) throw BackupException(Msg.newer);
-        if (v != 2) throw const FormatException('unknown backupVersion');
+        if (v != 2 && v != 3) throw const FormatException('unknown backupVersion');
         return _parseV2(root);
       }
       if (root.containsKey('transactions') && !root.containsKey('database')) {
@@ -274,13 +347,26 @@ class BackupService {
     final rawSettings = root['settings'];
     final settings = <String, String>{};
     if (rawSettings is Map) {
-      for (final k in ['userName', 'userPhone']) {
+      for (final k in ['userName', 'userPhone', 'userPhoto']) {
         final v = rawSettings[k];
         if (v is String && v.isNotEmpty) settings[k] = v;
       }
     }
+    final mediaFiles = _parseMediaFiles(root['mediaFiles']);
+    for (final person in persons) {
+      final path = person['imagePath'];
+      if (path is String && path.startsWith('backup-media:') &&
+          !mediaFiles.containsKey(path.substring('backup-media:'.length))) {
+        throw const FormatException('missing person media');
+      }
+    }
+    final profileMarker = settings['userPhoto'];
+    if (profileMarker != null && profileMarker.startsWith('backup-media:') &&
+        !mediaFiles.containsKey(profileMarker.substring('backup-media:'.length))) {
+      throw const FormatException('missing profile media');
+    }
     return ParsedBackup(
-      version: 2,
+      version: root['backupVersion'] as int,
       isLegacy: false,
       appVersion: root['appVersion'] as String?,
       createdAt: root['createdAt'] as String?,
@@ -289,6 +375,7 @@ class BackupService {
       persons: persons,
       debtTransactions: dtx,
       settings: settings,
+      mediaFiles: mediaFiles,
       includesCategories: true,
       includesDebt: true,
     );
@@ -316,6 +403,7 @@ class BackupService {
       persons: const [],
       debtTransactions: const [],
       settings: const {},
+      mediaFiles: const {},
       includesCategories: hasCats,
       includesDebt: false,
     );
@@ -331,25 +419,45 @@ class BackupService {
   /// Writes a full backup of the CURRENT data to app storage and verifies it
   /// can be read back. Returns the file path.
   Future<String> createEmergencyBackup() async {
+    String? secretKey;
     try {
-      final json = await buildBackupJson();
-      parse(json); // must be a valid backup, or it is useless as a safety net
+      // Emergency snapshots are always encrypted with a random, device-local
+      // key held only in Android Keystore-backed secure storage.
+      final random = math.Random.secure();
+      final localPassword = base64Url.encode(
+        List<int>.generate(32, (_) => random.nextInt(256)),
+      );
+      final json = await buildEncryptedBackupJson(password: localPassword);
       final dir = await _emergencyDir();
       final now = DateTime.now();
       final secs = now.second.toString().padLeft(2, '0');
-      // seconds in the name so two restores in the same minute never overwrite
       final base = fileName(now, 'FinanceFlow_PreRestore').replaceAll('.json', '');
-      final file = File(p.join(dir.path, '${base}_$secs.json'));
+      final file = File(p.join(dir.path, '${base}_${secs}.json'));
+      secretKey = 'financeflow_emergency_${p.basename(file.path)}';
+      await _secretStore.write(secretKey, localPassword);
       await file.writeAsString(json, flush: true);
       if (await file.readAsString() != json) {
         throw const FileSystemException('verify');
       }
+      await parseBackup(json, password: localPassword);
       await _pruneEmergency(dir);
       return file.path;
     } catch (e, st) {
+      if (secretKey != null) {
+        try { await _secretStore.delete(secretKey); } catch (_) {}
+      }
       appLog('BackupService.createEmergencyBackup', e, st);
       throw BackupException(Msg.emergencyFailed, e);
     }
+  }
+
+  /// Validates a device-local emergency snapshot using its Keystore-held key.
+  Future<ParsedBackup> parseEmergencyBackup(String path) async {
+    final key = 'financeflow_emergency_${p.basename(path)}';
+    final password = await _secretStore.read(key);
+    if (password == null) throw BackupException(Msg.invalid);
+    final content = await File(path).readAsString();
+    return parseBackup(content, password: password);
   }
 
   Future<void> _pruneEmergency(Directory dir) async {
@@ -361,7 +469,11 @@ class BackupService {
           .toList()
         ..sort((a, b) => a.path.compareTo(b.path));
       while (files.length > 5) {
-        await files.removeAt(0).delete();
+        final removed = files.removeAt(0);
+        await removed.delete();
+        await _secretStore.delete(
+          'financeflow_emergency_${p.basename(removed.path)}',
+        );
       }
     } catch (_) {/* housekeeping only */}
   }
@@ -374,14 +486,23 @@ class BackupService {
     final emergencyPath = await createEmergencyBackup();
     final db = await _helper.database;
     try {
-      late RestoreReport report;
-      await db.transaction((txn) async {
-        report = mode == RestoreMode.replace
-            ? await _replace(txn, b, emergencyPath)
-            : await _merge(txn, b, emergencyPath);
-      });
-      await _applySettings(b, mode);
-      return report;
+      final restoredMedia = await _materializeMedia(b);
+      try {
+        late RestoreReport report;
+        await db.transaction((txn) async {
+          report = mode == RestoreMode.replace
+              ? await _replace(txn, b, emergencyPath, restoredMedia)
+              : await _merge(txn, b, emergencyPath, restoredMedia);
+        });
+        await _applySettings(b, mode, restoredMedia);
+        await _cleanupUnusedMedia(restoredMedia);
+        return report;
+      } catch (_) {
+        for (final path in restoredMedia.values) {
+          try { await File(path).delete(); } catch (_) {}
+        }
+        rethrow;
+      }
     } on BackupException {
       rethrow; // already rolled back; keep the specific message
     } catch (e, st) {
@@ -392,7 +513,7 @@ class BackupService {
     }
   }
 
-  Future<RestoreReport> _replace(DatabaseExecutor txn, ParsedBackup b, String emergency) async {
+  Future<RestoreReport> _replace(DatabaseExecutor txn, ParsedBackup b, String emergency, Map<String, String> media) async {
     // Check inside the same SQLite transaction, before any destructive write.
     // Legacy files cannot reconstruct debt-linked ledger entries.
     if (!b.includesDebt) {
@@ -414,7 +535,7 @@ class BackupService {
           conflictAlgorithm: ConflictAlgorithm.abort);
     }
     for (final r in b.persons) {
-      batch.insert('debt_persons', r, conflictAlgorithm: ConflictAlgorithm.abort);
+      batch.insert('debt_persons', _personWithMedia(r, media), conflictAlgorithm: ConflictAlgorithm.abort);
     }
     for (final r in b.debtTransactions) {
       batch.insert('debt_transactions', r, conflictAlgorithm: ConflictAlgorithm.abort);
@@ -450,7 +571,7 @@ class BackupService {
   /// matched by type+name so the same category is not added twice under a
   /// different id. Records with a different id but identical content are NOT
   /// treated as duplicates (that cannot be decided reliably).
-  Future<RestoreReport> _merge(DatabaseExecutor txn, ParsedBackup b, String emergency) async {
+  Future<RestoreReport> _merge(DatabaseExecutor txn, ParsedBackup b, String emergency, Map<String, String> media) async {
     // An existing record with the same ID but different content is an ID conflict.
     // Refuse the whole merge BEFORE writing anything: ignoring such a record would
     // leave the backup's other records (e.g. a ledger entry whose sourceId points at
@@ -476,7 +597,13 @@ class BackupService {
           conflictAlgorithm: ConflictAlgorithm.ignore);
     }
     for (final r in b.persons) {
-      await txn.insert('debt_persons', r, conflictAlgorithm: ConflictAlgorithm.ignore);
+      await txn.insert('debt_persons', _personWithMedia(r, media), conflictAlgorithm: ConflictAlgorithm.ignore);
+      // Archive is a one-way merge state: an archived copy on either phone
+      // wins, preventing an older active backup from resurrecting the person.
+      if (r['isArchived'] == true) {
+        await txn.update('debt_persons', {'isArchived': 1},
+            where: 'id = ?', whereArgs: [r['id']]);
+      }
     }
     for (final r in b.debtTransactions) {
       await txn.insert('debt_transactions', r, conflictAlgorithm: ConflictAlgorithm.ignore);
@@ -563,19 +690,42 @@ class BackupService {
     return x != null && y != null && x.isAtSameMomentAs(y);
   }
 
-  Future<void> _applySettings(ParsedBackup b, RestoreMode mode) async {
-    if (b.settings.isEmpty) return;
+  Future<void> _applySettings(ParsedBackup b, RestoreMode mode, Map<String, String> media) async {
+    if (b.settings.isEmpty && mode != RestoreMode.replace) return;
     try {
       final prefs = await SharedPreferences.getInstance();
-      final map = {'userName': 'user_name', 'userPhone': 'user_phone'};
+      if (mode == RestoreMode.replace && !b.settings.containsKey('userPhoto')) {
+        await prefs.remove('user_photo');
+      }
+      final map = {'userName': 'user_name', 'userPhone': 'user_phone', 'userPhoto': 'user_photo'};
       for (final e in b.settings.entries) {
         final key = map[e.key];
         if (key == null) continue;
         if (mode == RestoreMode.merge && (prefs.getString(key) ?? '').isNotEmpty) continue;
-        await prefs.setString(key, e.value);
+        final value = e.key == 'userPhoto'
+            ? (media['profile'] ?? '')
+            : e.value;
+        if (value.isNotEmpty) await prefs.setString(key, value);
       }
     } catch (e, st) {
       appLog('BackupService._applySettings', e, st); // non-critical
+    }
+  }
+
+  Future<void> _cleanupUnusedMedia(Map<String, String> media) async {
+    if (media.isEmpty) return;
+    final used = <String>{};
+    final prefs = await SharedPreferences.getInstance();
+    final profile = prefs.getString('user_photo');
+    if (profile != null) used.add(profile);
+    final persons = await _helper.getAllPersonsIncludingArchived();
+    for (final person in persons) {
+      if (person.imagePath != null) used.add(person.imagePath!);
+    }
+    for (final path in media.values) {
+      if (!used.contains(path)) {
+        try { await File(path).delete(); } catch (_) {}
+      }
     }
   }
 
@@ -613,7 +763,9 @@ class BackupService {
     final v = m['amount'];
     if (v is! num) throw const FormatException('bad amount');
     final d = v.toDouble();
-    if (d.isNaN || d.isInfinite || d < 0) throw const FormatException('bad amount');
+    if (d.isNaN || d.isInfinite || d < 0 || d > Money.maxAmount) {
+      throw const FormatException('bad amount');
+    }
     return d;
   }
 
@@ -661,12 +813,17 @@ class BackupService {
   static Map<String, Object?> _cleanPersonStrict(Map<String, dynamic> m) {
     final img = m['imagePath'];
     if (img != null && img is! String) throw const FormatException('bad imagePath');
+    final archived = m['isArchived'];
+    if (archived != null && archived is! bool) {
+      throw const FormatException('bad isArchived');
+    }
     return {
       'id': _s(m, 'id'),
       'name': _s(m, 'name'),
       'phone': _s(m, 'phone', required: false),
-      // Photos are device-local files; keep the path only if it exists here.
-      'imagePath': (img is String && img.isNotEmpty && File(img).existsSync()) ? img : null,
+      // Portable backups use a validated media marker, never a foreign absolute path.
+      'imagePath': (img is String && img.startsWith('backup-media:')) ? img : null,
+      'isArchived': m['isArchived'] == true,
     };
   }
 
@@ -685,6 +842,87 @@ class BackupService {
     };
   }
 
+  static Map<String, Map<String, String>> _parseMediaFiles(Object? raw) {
+    if (raw == null) return const {};
+    if (raw is! Map) throw const FormatException('bad media files');
+    final out = <String, Map<String, String>>{};
+    var totalBytes = 0;
+    for (final entry in raw.entries) {
+      if (entry.key is! String || entry.value is! Map) throw const FormatException('bad media entry');
+      final key = entry.key as String;
+      if (key != 'profile' && !key.startsWith('debt_person:')) throw const FormatException('bad media key');
+      final value = Map<String, dynamic>.from(entry.value as Map);
+      final ext = value['extension'];
+      final data = value['data'];
+      if (ext is! String || !['.jpg', '.jpeg', '.png', '.webp'].contains(ext) || data is! String || data.isEmpty) {
+        throw const FormatException('bad media payload');
+      }
+      // Reject oversized encoded input before base64Decode allocates the bytes.
+      const maxImageBytes = 10 * 1024 * 1024;
+      const maxBase64Chars = ((maxImageBytes + 2) ~/ 3) * 4;
+      if (data.length > maxBase64Chars) throw const FormatException('media size');
+      final bytes = base64Decode(data);
+      if (bytes.isEmpty || bytes.length > maxImageBytes) throw const FormatException('media size');
+      totalBytes += bytes.length;
+      if (totalBytes > 25 * 1024 * 1024) throw const FormatException('media total size');
+      out[key] = {'extension': ext, 'data': data};
+    }
+    return out;
+  }
+
+  Future<Map<String, String>?> _encodeManagedImage(String path) async {
+    try {
+      final docs = await getApplicationDocumentsDirectory();
+      final root = p.normalize(p.join(docs.path, 'financeflow_media'));
+      final filePath = p.normalize(File(path).absolute.path);
+      if (!p.isWithin(root, filePath)) return null;
+      final file = File(filePath);
+      if (!await file.exists()) return null;
+      final bytes = await file.readAsBytes();
+      if (bytes.isEmpty || bytes.length > 10 * 1024 * 1024) return null;
+      final ext = p.extension(filePath).toLowerCase();
+      if (!['.jpg', '.jpeg', '.png', '.webp'].contains(ext)) return null;
+      return {'extension': ext, 'data': base64Encode(bytes)};
+    } catch (e, st) {
+      appLog('BackupService._encodeManagedImage', e, st);
+      return null;
+    }
+  }
+
+  Future<Map<String, String>> _materializeMedia(ParsedBackup b) async {
+    final out = <String, String>{};
+    if (b.mediaFiles.isEmpty) return out;
+    final docs = await getApplicationDocumentsDirectory();
+    final root = Directory(p.join(docs.path, 'financeflow_media', 'restored'));
+    await root.create(recursive: true);
+    try {
+      for (final entry in b.mediaFiles.entries) {
+        final bytes = base64Decode(entry.value['data']!);
+        final random = math.Random.secure();
+        final id = List<int>.generate(16, (_) => random.nextInt(256))
+            .map((v) => v.toRadixString(16).padLeft(2, '0')).join();
+        final path = p.join(root.path, '$id${entry.value['extension']}');
+        await File(path).writeAsBytes(bytes, flush: true);
+        out[entry.key] = path;
+      }
+      return out;
+    } catch (_) {
+      for (final path in out.values) { try { await File(path).delete(); } catch (_) {} }
+      rethrow;
+    }
+  }
+
+  static Map<String, Object?> _personWithMedia(Map<String, Object?> row, Map<String, String> media) {
+    final copy = Map<String, Object?>.from(row);
+    // SQLite stores booleans as 0/1; backup JSON uses true/false.
+    copy['isArchived'] = copy['isArchived'] == true ? 1 : 0;
+    final marker = copy['imagePath'];
+    if (marker is String && marker.startsWith('backup-media:')) {
+      copy['imagePath'] = media[marker.substring('backup-media:'.length)];
+    }
+    return copy;
+  }
+
   // Export-side cleaners: copy DB rows verbatim (no conversion).
   static Map<String, Object?> _cleanTx(Map<String, Object?> r) => {
         'id': r['id'], 'type': r['type'], 'category': r['category'],
@@ -695,7 +933,7 @@ class BackupService {
       {'id': r['id'], 'name': r['name'], 'icon': r['icon'], 'type': r['type']};
   static Map<String, Object?> _cleanPerson(Map<String, Object?> r) => {
         'id': r['id'], 'name': r['name'], 'phone': r['phone'] ?? '',
-        'imagePath': r['imagePath'],
+        'imagePath': r['imagePath'], 'isArchived': r['isArchived'] == true || r['isArchived'] == 1,
       };
   static Map<String, Object?> _cleanDebtTx(Map<String, Object?> r) => {
         'id': r['id'], 'personId': r['personId'], 'amount': r['amount'],

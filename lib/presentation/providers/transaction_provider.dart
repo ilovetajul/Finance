@@ -67,11 +67,6 @@ class TransactionNotifier extends AsyncNotifier<List<Transaction>> {
     ref.invalidateSelf();
   }
 
-  Future<void> restoreAll(List<Transaction> txs) async {
-    await _db.deleteAll();
-    await _db.insertAll(txs);
-    ref.invalidateSelf();
-  }
 }
 
 final selectedMonthProvider = StateProvider<DateTime>(
@@ -107,12 +102,12 @@ final balanceProvider = Provider<double>((ref) => Money.fromMinorUnits(
 final allTimeBalanceProvider = Provider<double>((ref) {
   return ref.watch(transactionsProvider).maybeWhen(
     data: (txs) {
-      final income = txs
+      final income = Money.sum(txs
           .where((t) => t.type == TransactionType.income)
-          .fold(0.0, (s, t) => s + t.amount);
-      final expense = txs
+          .map((t) => t.amount));
+      final expense = Money.sum(txs
           .where((t) => t.type == TransactionType.expense)
-          .fold(0.0, (s, t) => s + t.amount);
+          .map((t) => t.amount));
       return Money.fromMinorUnits(
           Money.toMinorUnits(income) - Money.toMinorUnits(expense));
     },

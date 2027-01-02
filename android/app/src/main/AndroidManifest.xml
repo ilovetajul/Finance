@@ -8,10 +8,6 @@
         android:maxSdkVersion="32"/>
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
 
-    <!-- Android 13+ এর জন্য -->
-    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO"/>
-    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO"/>
-
     <!-- Internet permission -->
     <uses-permission android:name="android.permission.INTERNET"/>
 

@@ -2,7 +2,7 @@
 
 A personal finance manager for Android, built with Flutter. It tracks daily income and expenses, keeps a ledger of money you have lent or borrowed (দেনা-পাওনা), shows simple reports, and can back up and restore all of its data. The interface mixes Bengali and English labels and uses the ৳ (Taka) currency symbol.
 
-> Package ID: `com.ilovetajul.financeflow` · App version: `1.0.0+1` · Database schema version: `3` · Backup format version: `2`
+> Package ID: `com.ilovetajul.financeflow` · App version: `1.0.0+1` · Database schema version: `4` · Backup format version: `3`
 
 ---
 
@@ -11,11 +11,11 @@ A personal finance manager for Android, built with Flutter. It tracks daily inco
 | Area | Status | Notes |
 |---|---|---|
 | Core app (transactions, categories, debt ledger, reports, search, profile) | Implemented | See [Features](#features). |
-| Local SQLite database (schema v3) with additive migration | Implemented | Integer-poisha columns added through v3 migration; legacy decimal backup format retained. |
-| Full backup / restore (local file) | Implemented | Versioned JSON, validation, emergency backup, atomic restore. |
+| Local SQLite database (schema v4) with additive migration | Implemented | Integer-poisha columns added through v3 migration; legacy decimal backup format retained. |
+| Full backup / restore (local file) | Encrypted format implemented | AES-256-GCM encrypted exports, password-based restore, legacy plaintext v1/v2 import retained; emergency snapshots use a random key in secure storage. CI verification is current source of truth. |
 | PIN lock with background lock timeout | Implemented | Salted PBKDF2 hash in secure storage. See [Security](#security). |
-| Google Drive backup | Snapshot transport implemented | Append-only uploads, paginated listing and user-selected download have automated tests. Phase-2 CI Run #40 passed. External Google Cloud OAuth setup is still required. Snapshots are not automatically deleted. |
-| PDF export screen | Code exists, **not reachable from the UI** | No screen currently navigates to it. See [Known Limitations](#known-limitations). |
+| Google Drive backup | Encrypted snapshots implemented | Manual and opt-in daily automatic uploads use encrypted backup envelopes. Auto-backup password is stored only in Android secure storage after explicit opt-in. External Google Cloud OAuth setup is still required. Snapshots are not automatically deleted. |
+| PDF export screen | Reachable from Reports | Use the PDF icon in the Reports header to open date-range PDF export. Real-device output still needs verification. |
 | Automated tests | Phase 1 and Phase 2 CI verified | Run #32 (Phase 1) and Run #40 (Phase 2) passed Analyze, full test suite, Debug APK and Release APK. Phase 2 also passed size-analysis and split-per-ABI builds. Coverage has not been measured. |
 | Release signing | Release keystore configured in CI | Phase-2 Run #40 built and verified release APKs signed with the configured keystore. The new production package/OAuth registration and Play Console App Signing setup remain to be finalized. |
 | Phase-1 financial integrity patch | CI PASS | Integer-poisha storage/arithmetic, report/dashboard/date fixes and calculator safety changes passed Analyze, tests and APK builds in Run #32. |
@@ -53,10 +53,10 @@ All items below exist in the code. Navigation: the bottom bar has **Home**, **Ca
 | **Search & History** | Filter by type (সব / আয় / খরচ), category and date; shows totals for the filtered results. |
 | **All transactions** | Full list, opened from Home. |
 | **Reports** | Income, expense, balance and savings rate for the month selected on Home; a spending breakdown pie chart and category details (see the scope note in [Known Limitations](#known-limitations)). |
-| **Debt ledger (দেনা-পাওনা)** | People with name, phone and optional photo. Per-person ledger of "gave" (they owe you) and "received" (you owe them) entries, with a running net balance. Optionally an entry can also be recorded in the main ledger ("মূল ব্যালেন্সেও"). Long-press a person to delete them; swipe an entry to delete it (both with confirmation). |
-| **Backup tab** | Local backup (share sheet), local restore (file picker), Google Drive backup/restore, and a once-a-day automatic Drive backup when already signed in. |
+| **Debt ledger (দেনা-পাওনা)** | People with name, phone and optional photo. Per-person ledger of "gave" (they owe you) and "received" (you owe them) entries, with a running net balance. Every debt principal entry is also recorded in the main ledger and contributes to Balance. Long-press a person to archive them; their debt history and linked main-ledger entries are preserved. Swipe an entry to delete it (with confirmation). |
+| **Backup tab** | Password-protected local and Drive backup/restore, plus optional once-a-day encrypted Drive Auto-Backup after explicit opt-in. |
 | **Profile** | Name, phone, photo, PIN on/off, and the lock-timeout setting. |
-| **PDF export** | A PDF report screen exists (date range, preview, share/download, Bengali font embedded) but is currently not linked into the navigation. |
+| **PDF export** | Open from the PDF icon in the Reports header; supports date range, preview, share/download and bundled Bengali font. |
 
 Other facts: dark theme only, portrait orientation only, state management with Riverpod, Bengali font (Noto Sans Bengali) bundled for the PDF.
 
@@ -87,7 +87,8 @@ Dates are stored as **local** ISO-8601 strings with no time-zone suffix (for exa
 ### Migrations
 
 * **v1 → v2** (`onUpgrade`, additive only): adds `transactions.sourceId`, creates `categories`, `debt_persons`, `debt_transactions`, `app_meta` and the indexes. Existing transaction rows are not modified.
-* **v2 → v3** (`onUpgrade`, additive): adds `amountPaise` integer columns to `transactions` and `debt_transactions`, backfilled from the existing decimal `amount` values. Backup JSON remains compatible with format v2.
+* **v2 → v3** (`onUpgrade`, additive): adds `amountPaise` integer columns to `transactions` and `debt_transactions`, backfilled from the existing decimal `amount` values. Backup format v3 adds encrypted portable profile/debt-person images while retaining v1/v2 restore compatibility.
+* **v3 → v4** (`onUpgrade`, additive): adds `debt_persons.isArchived` with a default of `0`. Archiving a person hides them from the active list but preserves every debt transaction and linked main-ledger entry.
 * **One-time data copy** (`MigrationService`, run at startup behind a loading/retry screen): copies debt persons, debt transactions and categories that older versions kept in SharedPreferences into SQLite. It validates the data, inserts everything in a single transaction, verifies that every record arrived, and only then records `prefs_migration_v2 = done` in `app_meta`. The old SharedPreferences keys are never deleted. If the migration fails, nothing is marked done and the app shows a retry screen. Debt transactions whose person no longer exists (from an old delete bug) cannot be attached to anyone; they are skipped, left in the old SharedPreferences key, and counted in `app_meta`.
 * A fresh install is seeded with the default categories.
 
@@ -97,7 +98,7 @@ Dates are stored as **local** ISO-8601 strings with no time-zone suffix (for exa
 |---|---|
 | SQLite | Transactions, categories, debt persons, debt transactions, migration metadata. |
 | SharedPreferences | Profile name/phone/photo path, `pin_enabled` flag, lock timeout, wrong-PIN counters, last auto-backup date. |
-| Secure storage (Android Keystore-backed) | The PIN hash record. |
+| Secure storage (Android Keystore-backed) | PIN hash, explicit Auto-Backup password, and per-file random emergency-backup keys. |
 
 Money calculations and new SQLite writes use integer poisha (`amountPaise`). The legacy decimal `amount` column remains for backward compatibility; v2 rows are backfilled during the v3 migration.
 
@@ -111,10 +112,10 @@ A single JSON file named like `FinanceFlow_Backup_2026-09-30_2015.json` (local t
 
 ```json
 {
-  "backupVersion": 2,
+  "backupVersion": 3,
   "appName": "FinanceFlow",
   "appVersion": "1.0.0",
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "createdAt": "2026-09-30T14:15:00.000Z",
   "timezoneOffsetMinutes": 360,
   "database": { "transactions": [], "categories": [] },
@@ -123,27 +124,29 @@ A single JSON file named like `FinanceFlow_Backup_2026-09-30_2015.json` (local t
 }
 ```
 
-Included: all transactions, categories, debt persons, debt transactions, and the profile name and phone.
-**Not** included: the PIN, its hash, lock settings, profile/debt-person photo files, and Google account data. Photo files are stored in app-private storage but are not yet included in backup archives. The JSON backup itself is currently unencrypted.
+Included: all transactions, categories, debt persons, debt transactions, and profile name/phone.
+**Not** included: the PIN, its hash, lock settings, and Google account data. Format v3 includes profile and debt-person photos only when their files are inside the app-managed `financeflow_media/` directory; files are embedded in the encrypted payload, size-limited, and restored under new app-private paths. Older v1/v2 backups without photos remain supported.
+
+New exports use an encrypted JSON envelope: AES-256-GCM with PBKDF2-HMAC-SHA256 (310,000 iterations), a fresh random salt and nonce. The password is supplied by the user and is not embedded in the file. Legacy plaintext v1/v2 backups remain readable for backward compatibility; keep older files private.
 
 ### Validation (before anything is changed)
 
-The file is parsed and checked without touching the database: valid JSON object; integer `backupVersion` (a version newer than 2 is refused with a "newer version" message); required collections present; non-empty, unique IDs; valid type values; finite, non-negative numeric amounts; parseable dates; every debt transaction refers to a person in the file; every `sourceId` refers to a debt transaction in the file. An invalid file shows "Backup file is invalid or incomplete. Your current data has not been changed." (in Bengali).
+The file is parsed and checked without touching the database: valid JSON object; integer `backupVersion` (a version newer than 3 is refused with a "newer version" message); required collections present; non-empty, unique IDs; valid type values; finite, non-negative numeric amounts; parseable dates; every debt transaction refers to a person in the file; every `sourceId` refers to a debt transaction in the file. An invalid file shows "Backup file is invalid or incomplete. Your current data has not been changed." (in Bengali).
 
 Files written by earlier versions of the app (`{"version": 1|2, "transactions": [...]}`) are recognised and upgraded in memory. They contain no debt data, so restoring one never touches the current debt records.
 
 ### Restore
 
 1. The app shows what the file contains and lets you choose **Merge** or **Replace All**. Replace All needs a second explicit confirmation.
-2. **Emergency backup first.** A full backup of the current data is written to the app's private storage (`emergency_backups/`, files named `FinanceFlow_PreRestore_...json`), read back and validated. The latest 5 are kept. If this step fails, the restore is aborted and nothing changes.
+2. **Encrypted emergency backup first.** The current data is encrypted with a fresh random key held in Android secure storage, written to app-private `emergency_backups/`, read back and validated. The latest 5 are kept. If this step fails, restore is aborted and nothing changes.
 3. **One atomic SQLite transaction** performs the restore. Replace All clears the affected tables (children first) and inserts the backup's rows, then checks the row counts inside the transaction. Any failure rolls the whole transaction back, so the database is left exactly as it was.
-4. **Merge** only adds what is missing. Records are matched by ID (categories also by type + name). Existing rows are never overwritten or deleted. **ID conflicts are refused:** if an incoming record has the same ID as an existing one but different content (for transactions: type, category, amount, date, note, `sourceId`; for debt entries: person, type, amount, date, note; for people: name, phone; for categories: type, name), the whole merge is rejected before anything is written, with a message telling the user nothing was changed and suggesting Replace All. Icons and a person's photo path are not compared. This prevents a ledger entry's `sourceId` from attaching to a different existing debt record that happens to share its ID.
+4. **Merge** only adds missing records. Records are matched by ID (categories also by type + name). Conflicting financial content is refused atomically. Archive is the one monotonic exception: if either phone has archived a person, Merge keeps that person archived and preserves all their debt and linked ledger history. An older active snapshot cannot silently reactivate an archived person. Icons and device-local photo paths are not compared.
 5. After a successful commit the profile name and phone are applied (in merge mode only if currently empty) and all providers are refreshed.
 
 ### Google Drive and local copies
 
-* **Local backup** writes the file to app storage, tries to copy it to `Download/FinanceFlow/` (failure is ignored), and opens the system share sheet.
-* **Drive backup** creates a new uniquely named JSON snapshot in the hidden Drive app-data folder on every upload. Drive Restore paginates the snapshot list and the legacy `financeflow_backup.json` for explicit selection. Automatic daily backup still requires silent Google sign-in and non-empty local data. No existing cloud file is overwritten. Snapshots are not automatically deleted and there is no user-facing remote-delete action yet.
+* **Local backup** creates a password-encrypted file, writes it to app storage, tries to copy it to `Download/FinanceFlow/` (failure is ignored), and opens the system share sheet.
+* **Drive backup** creates a new uniquely named encrypted snapshot in the hidden Drive app-data folder on every upload. Drive Restore paginates the snapshot list and the legacy `financeflow_backup.json` for explicit selection. Optional daily Auto-Backup requires explicit opt-in, a password saved in Android secure storage, silent Google sign-in and non-empty local data. No existing cloud file is overwritten. Snapshots are not automatically deleted. To use multiple phones, upload from one phone and restore/merge the selected snapshot on the other; this is manual backup-based transfer/merge, not live real-time synchronisation.
 
 Limitations are listed in [Known Limitations](#known-limitations).
 
@@ -192,7 +195,7 @@ This is a convenience lock for a personal app, not a hardened security product.
 * A 4-digit PIN has only 10,000 possibilities. If someone obtained the hash, PBKDF2 would not stop an offline guess. The protection comes from keeping the hash in Keystore-backed storage and from throttling.
 * Throttling runs inside the app and its counters live in SharedPreferences. It does not protect against someone with full control of the device.
 * There is no biometric unlock.
-* The SQLite database, SharedPreferences and backup files are **not encrypted**. The PIN lock only guards the app's screens, not the files.
+* The SQLite database and SharedPreferences remain app-private but are not encrypted at the application layer. New portable backup exports and emergency snapshots are encrypted; older plaintext v1/v2 backup files remain supported for import. The PIN lock guards the app's screens, not the raw database files.
 * Screenshots and the recent-apps thumbnail are **not** blocked (no secure-window flag is set). The cover shown when the app leaves the foreground is best-effort; Android may take its snapshot before it is drawn.
 * Turning the PIN off from Profile asks for confirmation but does not ask for the PIN.
 * Android Auto Backup is not disabled. Only the secure-storage file is excluded from it (`backup_rules.xml`, `data_extraction_rules.xml`), so the database and preferences are not excluded from system backups.
@@ -202,10 +205,10 @@ This is a convenience lock for a personal app, not a hardened security product.
 ## Input & data safety
 
 * **Amount parsing** (`Money.parse`) never throws. It accepts plain numbers, decimals, comma-grouped numbers, a leading ৳, and **Bengali digits** (০–৯). It rejects empty input, negative values, text, exponent notation (`1e5`), NaN and Infinity, zero (unless explicitly allowed), and values above 999,999,999.99. Results are rounded to 2 decimals. Invalid input shows a Bengali message instead of a technical error.
-* Add transaction, Edit transaction and the debt-entry form all use this parser.
+* Add transaction, Edit transaction and the debt-entry form all use this parser. Every debt principal entry is mirrored into the main Income/Expense ledger, so it contributes to the overall Balance. A "gave" entry becomes an Expense; a "received" entry becomes Income.
 * **Category vs. type:** in Add, switching Income ↔ Expense clears the selected category, and saving requires a category of the current type that still exists. In Edit, if the type was changed, a new category must be chosen; the old category is never kept silently. Edit applies the same amount rules as Add.
 * **Saving guards:** Add, Edit and the debt form ignore repeated taps while a save is running, and save failures show a friendly message.
-* **Debt deletion:** deleting a person shows their transaction count, outstanding balance and how many linked ledger entries will also be removed. The person, all their debt transactions and those ledger entries are removed in one database transaction; if anything fails, nothing is deleted.
+* **Debt person archive:** long-pressing a person archives them. They disappear from the active list, but all debt transactions and linked main-ledger entries remain intact. The archive marker is included in backups and an archived state wins during cross-device Merge.
 * **Linked entries:** a debt entry and its optional ledger entry are created together in one transaction, and deleting the debt entry removes its ledger entry. The ledger entry cannot be edited or deleted on its own: the UI blocks it, and the transaction provider refuses it by checking the **stored** row (so a stale copy cannot bypass the rule).
 * **Display formatting:** `Money.format` shows Bangladeshi lakh/crore grouping (for example ৳10,00,000) without changing stored values, but it is currently used only on the debt screens.
 
@@ -283,7 +286,7 @@ More detail: [`docs/GOOGLE_DRIVE_SETUP.md`](docs/GOOGLE_DRIVE_SETUP.md).
 │   ├── app/                         # theme, bootstrap (DB open + migration, retry screen)
 │   ├── core/                        # money parsing/formatting, safe logger, app info
 │   ├── data/
-│   │   ├── local/                   # database_helper (schema v2), migration_service
+│   │   ├── local/                   # database_helper (schema v4), migration_service
 │   │   ├── backup/                  # backup_service (build, validate, restore)
 │   │   └── security/                # pin_service, app_lock_controller, lock_timeout, secret_store
 │   ├── domain/                      # models (transaction, debt), default categories
@@ -343,13 +346,13 @@ The database tests use `sqflite_common_ffi`, which needs the SQLite library on t
 | File | Declared cases | What it covers |
 |---|---|---|
 | `money_test.dart` | 9 | Amount parsing (Bengali digits, commas, empty, invalid, zero, negative, too large, rounding) and Bangladeshi number formatting. |
-| `database_test.dart` | 13 | Transaction add/edit/delete; null-note handling; debt balance; foreign key; person cascade delete and rollback; linked ledger entries; atomic debt + ledger insert; v1 → v2 schema migration; SharedPreferences → SQLite migration (including orphans and corrupt data). |
+| `database_test.dart` | 13 | Transaction add/edit/delete; null-note handling; debt balance; foreign key; person archive and history preservation; explicit cascade helper rollback; linked ledger entries; atomic debt + ledger insert; v1 → v2 schema migration; SharedPreferences → SQLite migration (including orphans and corrupt data). |
 | `backup_service_test.dart` | 24 | Backup contents and file name; PIN data never exported; validation (garbage, missing parts, bad amounts/dates/types, duplicate IDs, dangling references, newer version); legacy upgrade; Replace and Merge; emergency backup; rollback on failure; date preservation; **Merge ID conflicts** (same ID with same/different content, `sourceId` pointing at a conflicted record, normal merge, Replace unaffected, per-record-type conflicts, cosmetic differences ignored). |
 | `pin_service_test.dart` | 34 | PBKDF2 test vectors; hash-only storage; legacy-PIN migration and no-lock-out cases; wrong-attempt throttling; missing/unreadable credential; timeout setting. |
 | `app_lock_controller_test.dart` | 30 | Cold start, every timeout at its boundary, clock moved backwards, unlock, setting changes, and the fail-closed state (unreadable settings), including that the controller itself stays locked even if a caller omits the `settingsUnavailable` flag. |
 | `app_lock_widget_test.dart` | 17 | Lock screen and content hiding, background/return behaviour, pushed screens staying covered, legacy PIN, credential-missing notice, throttled input, and fail-closed behaviour when the settings cannot be read (retry, automatic retry, failure while the app is open). |
 | `lock_settings_notifier_test.dart` | 6 | Lock settings loading: PIN disabled/enabled, read failure flagged (never read as "PIN disabled"), recovery. |
-| `debt_linked_transactions_test.dart` | 12 | Debt-linked ledger entries cannot be edited or deleted through the provider (including a stale-copy bypass attempt); ordinary entries still can; deleting the debt entry or person still removes linked entries; Edit screen notice and the swipe-delete guard. |
+| `debt_linked_transactions_test.dart` | 12 | Debt-linked ledger entries cannot be edited or deleted through the provider (including a stale-copy bypass attempt); ordinary entries still can; deleting a debt entry removes its linked entry; archiving a person preserves linked entries; Edit screen notice and the swipe-delete guard. |
 | `app_log_test.dart` | 8 | Privacy-safe error description used for Google sign-in diagnostics (keeps error codes, removes e-mails and tokens, truncates). |
 | **Total** | **153** | **Declared cases only; not executed or passed results.** |
 
@@ -389,14 +392,14 @@ How to read a run:
 
 **Backup and security**
 
-* Backup files, emergency backups, the database and preferences are plain, unencrypted data. See [Security Notes](#security-notes).
+* The SQLite database and SharedPreferences remain app-private but are not encrypted at the application layer. New portable backup exports and emergency snapshots are encrypted. Older plaintext backup files remain supported for restore.
 * Emergency backups live in the app's private storage and no screen shows or exports them.
 * Restore atomicity covers the SQLite database. The profile name/phone are applied after it commits; a failure there is ignored.
 * Merge cannot recognise duplicates that have different IDs but the same content. Because ID conflicts are refused for the whole merge, a category renamed on one side (same ID, different name) also blocks a Merge; use Replace All in that case.
-* The profile photo is not backed up, and a debt person's photo only survives a restore if the same file path exists on the new device.
+* Format v3 encrypted portable backups include profile and debt-person images from the managed media directory; images outside that directory are intentionally omitted.
 * Drive snapshots are retained without automatic cleanup and consume Drive storage. Older app versions cannot see the new snapshots and may still overwrite the old fixed-name backup. The automatic backup only runs when already signed in. No backup format or database schema changes are required.
 * The PIN is 4 digits, there is no biometric unlock, screenshots are not blocked, and turning the PIN off does not ask for it.
-* Android Auto Backup is not disabled; the manifest requests legacy and media storage permissions; the FileProvider path file contains a broad `root-path`.
+* The manifest still contains legacy storage permissions and the FileProvider path configuration needs a separate security review. Unused Android video/audio media permissions have been removed.
 * Release builds use the debug signing key until the release-signing secrets are configured (see above).
 
 **Data and UI**
@@ -405,9 +408,9 @@ How to read a run:
 * Lakh/crore formatting is used only on the debt screens; other screens format amounts themselves.
 * Reports: the totals and savings rate follow the month selected on Home, but the spending breakdown and category details use **all** expense transactions.
 * The Home screen shows a single net debt figure, not separate receivable and payable totals.
-* The PDF export screen is not reachable from the app's navigation.
+* PDF export is linked from Reports; PDF layout and Bengali glyph rendering still need physical-device checks.
 * Debt entries can be deleted but there is no screen to edit them. Debt entries created by older versions with the main-ledger option are not linked to their ledger entry (no `sourceId`), so deleting them does not remove it, and those older ledger entries are **not** protected from editing or deleting.
-* Deleting has confirmations but no undo.
+* Archiving has confirmation; archived people are hidden from the active list. A dedicated archive-management/unarchive screen is not yet implemented.
 * The theme refers to a `Syne` font family that is not bundled, so the platform default font is used.
 * Single currency (৳), dark theme only, portrait only; text is hard-coded (no localization framework).
 
@@ -423,7 +426,7 @@ How to read a run:
 
 * Declared in `pubspec.yaml` but not imported anywhere in `lib/` or `test/`: `hive_flutter`, `flutter_animate`, `intl`, `printing`, `cupertino_icons`. Nothing has been removed yet.
 * `lib/presentation/screens/dashboard/all_transactions_screen.dart` is not referenced; the app uses `screens/all_transactions/all_transactions_screen.dart`. That unused duplicate was not given the debt-linked guard, so its swipe-delete remains **unguarded at UI level** (the provider would still refuse, which would break that list's swipe if it were ever wired in).
-* `TransactionNotifier.restoreAll` is unused and **bypasses the debt-linked provider guard**.
+* The unused non-atomic `TransactionNotifier.restoreAll` / `DatabaseHelper.deleteAll` path has been removed; backup restoration must use `BackupService.restore` (validated and atomic).
 * `AppInfo.version` (used in backup files) is a constant that must be kept in sync with `pubspec.yaml` by hand.
 
 ---
@@ -436,7 +439,9 @@ How to read a run:
 * Backup/restore (versioned JSON, validation, Replace/Merge, emergency backup, atomic restore)
 * PIN security (salted hash in secure storage, legacy PIN migration, wrong-PIN throttling)
 * App Lock (background lock with configurable timeout, privacy cover)
-* Google Drive implementation
+* Google Drive snapshot transport and encrypted manual/opt-in automatic backup implementation
+* Encrypted portable backup and encrypted device-local emergency snapshot implementation
+* PDF export navigation from Reports
 * Google Drive manual verification (connect, upload and use, on a CI-built APK, before the Phase-1 patch)
 * CI infrastructure (GitHub Actions verify/build/size workflow; a previous run passed the required checks)
 * APK size measurement (previous CI run; see [APK size](#apk-size))

@@ -228,10 +228,10 @@ class _PdfExportScreenState extends ConsumerState<PdfExportScreen> {
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(backgroundColor: AppColors.bg,
-        title: const Text('PDF রিপোর্ট', style: TextStyle(color: AppColors.textPrimary, fontFamily: 'Syne', fontWeight: FontWeight.w700, fontSize: 18)),
+        title: const Text('PDF রিপোর্ট', style: TextStyle(color: AppColors.textPrimary, fontFamily: 'NotoSansBengali', fontWeight: FontWeight.w700, fontSize: 18)),
         leading: IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back_ios_rounded, color: AppColors.textPrimary))),
       body: SingleChildScrollView(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('তারিখের পরিসর বেছে নাও', style: TextStyle(color: AppColors.textPrimary, fontSize: 15, fontWeight: FontWeight.w700, fontFamily: 'Syne')),
+        const Text('তারিখের পরিসর বেছে নাও', style: TextStyle(color: AppColors.textPrimary, fontSize: 15, fontWeight: FontWeight.w700, fontFamily: 'NotoSansBengali')),
         const SizedBox(height: 12),
         Row(children: [
           Expanded(child: _DateBtn(label: 'শুরু তারিখ', date: _fromDate, onTap: () => _pickDate(true))),
@@ -253,7 +253,7 @@ class _PdfExportScreenState extends ConsumerState<PdfExportScreen> {
           decoration: BoxDecoration(color: const Color(0xFF141C2E), borderRadius: BorderRadius.circular(18), border: Border.all(color: Colors.white.withValues(alpha: 0.06))),
           child: Column(children: [
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              const Text('Preview', style: TextStyle(color: AppColors.textPrimary, fontSize: 14, fontWeight: FontWeight.w700, fontFamily: 'Syne')),
+              const Text('Preview', style: TextStyle(color: AppColors.textPrimary, fontSize: 14, fontWeight: FontWeight.w700, fontFamily: 'NotoSansBengali')),
               Text('${filtered.length} টি লেনদেন', style: const TextStyle(color: AppColors.gold, fontSize: 12)),
             ]),
             const SizedBox(height: 12),
@@ -285,7 +285,7 @@ class _PdfExportScreenState extends ConsumerState<PdfExportScreen> {
                 boxShadow: filtered.isEmpty ? null : [BoxShadow(color: AppColors.gold.withValues(alpha: 0.35), blurRadius: 20, offset: const Offset(0, 6))]),
               alignment: Alignment.center,
               child: Text(filtered.isEmpty ? 'এই সময়ে কোনো লেনদেন নেই' : '📄  PDF তৈরি করো',
-                style: TextStyle(color: filtered.isEmpty ? AppColors.textMuted : const Color(0xFF0A0E1A), fontSize: 16, fontWeight: FontWeight.w800, fontFamily: 'Syne')))),
+                style: TextStyle(color: filtered.isEmpty ? AppColors.textMuted : const Color(0xFF0A0E1A), fontSize: 16, fontWeight: FontWeight.w800, fontFamily: 'NotoSansBengali')))),
         if (_generating)
           Container(width: double.infinity, height: 56,
             decoration: BoxDecoration(color: AppColors.gold.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(16)),
@@ -310,14 +310,14 @@ class _PdfExportScreenState extends ConsumerState<PdfExportScreen> {
                 ShareParams(files: [XFile(_savedPath!)], subject: 'FinanceFlow Report'),
               ); },
               child: Container(height: 50, decoration: BoxDecoration(gradient: AppColors.gradTeal, borderRadius: BorderRadius.circular(14)),
-                alignment: Alignment.center, child: const Text('📤 Share', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800, fontFamily: 'Syne'))))),
+                alignment: Alignment.center, child: const Text('📤 Share', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800, fontFamily: 'NotoSansBengali'))))),
             const SizedBox(width: 10),
             Expanded(child: GestureDetector(
               onTap: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
                 backgroundColor: AppColors.gold, behavior: SnackBarBehavior.floating,
                 content: Text('📁 Download/FinanceFlow/ তে save হয়েছে!', style: TextStyle(color: Color(0xFF0A0E1A), fontWeight: FontWeight.w600)))),
               child: Container(height: 50, decoration: BoxDecoration(gradient: AppColors.gradGold, borderRadius: BorderRadius.circular(14)),
-                alignment: Alignment.center, child: const Text('📥 Download', style: TextStyle(color: Color(0xFF0A0E1A), fontSize: 14, fontWeight: FontWeight.w800, fontFamily: 'Syne'))))),
+                alignment: Alignment.center, child: const Text('📥 Download', style: TextStyle(color: Color(0xFF0A0E1A), fontSize: 14, fontWeight: FontWeight.w800, fontFamily: 'NotoSansBengali'))))),
           ]),
         ],
         const SizedBox(height: 40),
@@ -358,6 +358,6 @@ class _PreviewItem extends StatelessWidget {
   Widget build(BuildContext context) => Column(children: [
     Text(label, style: const TextStyle(color: AppColors.textDim, fontSize: 11)),
     const SizedBox(height: 4),
-    Text('৳${value.toStringAsFixed(0)}', style: TextStyle(color: color, fontSize: 14, fontWeight: FontWeight.w800, fontFamily: 'Syne')),
+    Text('৳${value.toStringAsFixed(0)}', style: TextStyle(color: color, fontSize: 14, fontWeight: FontWeight.w800, fontFamily: 'NotoSansBengali')),
   ]);
 }

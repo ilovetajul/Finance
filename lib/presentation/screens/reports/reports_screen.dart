@@ -6,6 +6,7 @@ import '../../../core/money.dart';
 import '../../../core/app_log.dart';
 import '../../../domain/models/transaction.dart';
 import '../../providers/transaction_provider.dart';
+import '../pdf_export/pdf_export_screen.dart';
 
 class ReportsScreen extends ConsumerWidget {
   const ReportsScreen({super.key});
@@ -52,9 +53,34 @@ class ReportsScreen extends ConsumerWidget {
           loading: () => const Center(
             child: CircularProgressIndicator(color: AppColors.gold)),
           error: (e, st) {
-          appLog('load', e, st);
-          return const Center(child: Text('ডেটা লোড করা যায়নি। অ্যাপ আবার চালু করে দেখুন।'));
-        },
+            appLog('Reports.load', e, st);
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.error_outline_rounded,
+                      color: AppColors.rose,
+                      size: 42,
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'রিপোর্টের ডেটা লোড করা যায়নি।',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: AppColors.textPrimary),
+                    ),
+                    const SizedBox(height: 12),
+                    TextButton(
+                      onPressed: () => ref.invalidate(transactionsProvider),
+                      child: const Text('আবার চেষ্টা করুন'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
           data: (transactions) {
             final monthTransactions = transactions.where((t) =>
                 t.date.year == selectedMonth.year &&
@@ -70,37 +96,76 @@ class ReportsScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
 
-                  // ── Header ──
-                  const Text('Reports',
-                    style: TextStyle(
-                      color: AppColors.textPrimary,
-                      fontSize: 24, fontWeight: FontWeight.w800,
-                      fontFamily: 'Syne',
-                    )),
-                  const Text('তোমার আর্থিক বিশ্লেষণ',
-                    style: TextStyle(
-                        color: AppColors.textMuted, fontSize: 13)),
+                  // ── Header and PDF export entry point ──
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Reports',
+                              style: TextStyle(
+                                color: AppColors.textPrimary,
+                                fontSize: 24, fontWeight: FontWeight.w800,
+                                fontFamily: 'NotoSansBengali',
+                              )),
+                            Text('তোমার আর্থিক বিশ্লেষণ',
+                              style: TextStyle(
+                                  color: AppColors.textMuted, fontSize: 13)),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'PDF রিপোর্ট তৈরি করুন',
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const PdfExportScreen(),
+                          ),
+                        ),
+                        icon: const Icon(Icons.picture_as_pdf_rounded,
+                            color: AppColors.gold, size: 26),
+                      ),
+                    ],
+                  ),
 
                   const SizedBox(height: 24),
 
                   // ── Income / Expense Summary ──
-                  Row(children: [
-                    _SummaryBox(
-                      label: 'Total Income',
-                      value: _fmtShort(income),
-                      color: AppColors.teal,
-                      gradient: AppColors.gradTeal,
-                      arrow: '↑',
-                    ),
-                    const SizedBox(width: 12),
-                    _SummaryBox(
-                      label: 'Total Expense',
-                      value: _fmtShort(expense),
-                      color: AppColors.rose,
-                      gradient: AppColors.gradRose,
-                      arrow: '↓',
-                    ),
-                  ]),
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final incomeCard = _SummaryBox(
+                        label: 'Total Income',
+                        value: _fmtShort(income),
+                        color: AppColors.teal,
+                        gradient: AppColors.gradTeal,
+                        arrow: '↑',
+                      );
+                      final expenseCard = _SummaryBox(
+                        label: 'Total Expense',
+                        value: _fmtShort(expense),
+                        color: AppColors.rose,
+                        gradient: AppColors.gradRose,
+                        arrow: '↓',
+                      );
+                      if (constraints.maxWidth < 380) {
+                        return Column(
+                          children: [
+                            incomeCard,
+                            const SizedBox(height: 12),
+                            expenseCard,
+                          ],
+                        );
+                      }
+                      return Row(
+                        children: [
+                          Expanded(child: incomeCard),
+                          const SizedBox(width: 12),
+                          Expanded(child: expenseCard),
+                        ],
+                      );
+                    },
+                  ),
 
                   const SizedBox(height: 12),
 
@@ -113,16 +178,18 @@ class ReportsScreen extends ConsumerWidget {
                       border: Border.all(
                           color: Colors.white.withValues(alpha: 0.06)),
                     ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Column(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final details = Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text('Savings Rate',
+                            const Text(
+                              'Savings Rate',
                               style: TextStyle(
-                                  color: AppColors.textMuted,
-                                  fontSize: 12)),
+                                color: AppColors.textMuted,
+                                fontSize: 12,
+                              ),
+                            ),
                             const SizedBox(height: 4),
                             Text(
                               income > 0
@@ -132,20 +199,38 @@ class ReportsScreen extends ConsumerWidget {
                                 color: AppColors.gold,
                                 fontSize: 28,
                                 fontWeight: FontWeight.w800,
-                                fontFamily: 'Syne',
+                                fontFamily: 'NotoSansBengali',
                               ),
                             ),
                             Text(
                               'Balance: ${_fmtShort(balance)}',
                               style: const TextStyle(
-                                  color: AppColors.textMuted,
-                                  fontSize: 12),
+                                color: AppColors.textMuted,
+                                fontSize: 12,
+                              ),
                             ),
                           ],
-                        ),
-                        const Text('💎',
-                            style: TextStyle(fontSize: 44)),
-                      ],
+                        );
+                        const gem = Text('💎', style: TextStyle(fontSize: 44));
+                        if (constraints.maxWidth < 380) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              details,
+                              const Align(
+                                alignment: Alignment.centerRight,
+                                child: gem,
+                              ),
+                            ],
+                          );
+                        }
+                        return Row(
+                          children: [
+                            Expanded(child: details),
+                            gem,
+                          ],
+                        );
+                      },
                     ),
                   ),
 
@@ -169,13 +254,56 @@ class ReportsScreen extends ConsumerWidget {
                               color: AppColors.textPrimary,
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
-                              fontFamily: 'Syne',
+                              fontFamily: 'NotoSansBengali',
                             )),
                           const SizedBox(height: 20),
-                          SizedBox(
-                            height: 200,
-                            child: Row(children: [
-                              Expanded(
+                          LayoutBuilder(
+                            builder: (context, constraints) {
+                              final legend = Wrap(
+                                spacing: 12,
+                                runSpacing: 8,
+                                children: expByCategory.entries
+                                    .toList()
+                                    .asMap()
+                                    .entries
+                                    .map((e) {
+                                  final idx = e.key;
+                                  final entry = e.value;
+                                  return Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Container(
+                                        width: 8,
+                                        height: 8,
+                                        decoration: BoxDecoration(
+                                          color: _pieColors[
+                                              idx % _pieColors.length],
+                                          borderRadius:
+                                              BorderRadius.circular(2),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      ConstrainedBox(
+                                        constraints: BoxConstraints(
+                                          maxWidth:
+                                              constraints.maxWidth - 36,
+                                        ),
+                                        child: Text(
+                                          entry.key,
+                                          overflow: TextOverflow.ellipsis,
+                                          maxLines: 2,
+                                          style: const TextStyle(
+                                            color: AppColors.textMuted,
+                                            fontSize: 11,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  );
+                                }).toList(),
+                              );
+                              final chart = SizedBox(
+                                height: 200,
                                 child: PieChart(PieChartData(
                                   sectionsSpace: 3,
                                   centerSpaceRadius: 44,
@@ -204,44 +332,26 @@ class ReportsScreen extends ConsumerWidget {
                                     );
                                   }).toList(),
                                 )),
-                              ),
-                              const SizedBox(width: 16),
-                              Column(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.center,
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.start,
-                                children: expByCategory.entries
-                                    .toList()
-                                    .asMap()
-                                    .entries
-                                    .map((e) {
-                                  final idx = e.key;
-                                  final entry = e.value;
-                                  return Padding(
-                                    padding: const EdgeInsets.only(
-                                        bottom: 6),
-                                    child: Row(children: [
-                                      Container(
-                                        width: 8, height: 8,
-                                        decoration: BoxDecoration(
-                                          color: _pieColors[
-                                              idx % _pieColors.length],
-                                          borderRadius:
-                                              BorderRadius.circular(2),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Text(entry.key,
-                                        style: const TextStyle(
-                                          color: AppColors.textMuted,
-                                          fontSize: 11,
-                                        )),
-                                    ]),
-                                  );
-                                }).toList(),
-                              ),
-                            ]),
+                              );
+                              if (constraints.maxWidth < 380) {
+                                return Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    chart,
+                                    const SizedBox(height: 12),
+                                    legend,
+                                  ],
+                                );
+                              }
+                              return Row(
+                                children: [
+                                  Expanded(child: chart),
+                                  const SizedBox(width: 12),
+                                  Expanded(child: legend),
+                                ],
+                              );
+                            },
                           ),
                         ],
                       ),
@@ -266,7 +376,7 @@ class ReportsScreen extends ConsumerWidget {
                               color: AppColors.textPrimary,
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
-                              fontFamily: 'Syne',
+                              fontFamily: 'NotoSansBengali',
                             )),
                           const SizedBox(height: 16),
                           ...expByCategory.entries
@@ -285,33 +395,61 @@ class ReportsScreen extends ConsumerWidget {
                               padding:
                                   const EdgeInsets.only(bottom: 14),
                               child: Column(children: [
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(entry.key,
+                                LayoutBuilder(
+                                  builder: (context, constraints) {
+                                    final amount = Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          _fmtShort(entry.value),
+                                          style: TextStyle(
+                                            color: color,
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w700,
+                                            fontFamily: 'NotoSansBengali',
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          '${(pct * 100).toStringAsFixed(0)}%',
+                                          style: const TextStyle(
+                                            color: AppColors.textMuted,
+                                            fontSize: 11,
+                                          ),
+                                        ),
+                                      ],
+                                    );
+                                    final category = Text(
+                                      entry.key,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
                                         color: AppColors.textPrimary,
                                         fontSize: 13,
                                         fontWeight: FontWeight.w600,
-                                      )),
-                                    Row(children: [
-                                      Text(_fmtShort(entry.value),
-                                        style: TextStyle(
-                                          color: color,
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w700,
-                                          fontFamily: 'Syne',
-                                        )),
-                                      const SizedBox(width: 8),
-                                      Text(
-                                        '${(pct * 100).toStringAsFixed(0)}%',
-                                        style: const TextStyle(
-                                          color: AppColors.textMuted,
-                                          fontSize: 11,
-                                        )),
-                                    ]),
-                                  ],
+                                      ),
+                                    );
+                                    if (constraints.maxWidth < 340) {
+                                      return Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          category,
+                                          const SizedBox(height: 4),
+                                          amount,
+                                        ],
+                                      );
+                                    }
+                                    return Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Expanded(child: category),
+                                        const SizedBox(width: 8),
+                                        amount,
+                                      ],
+                                    );
+                                  },
                                 ),
                                 const SizedBox(height: 6),
                                 ClipRRect(
@@ -376,8 +514,7 @@ class _SummaryBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
-      child: Container(
+    return Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: const Color(0xFF141C2E),
@@ -387,35 +524,46 @@ class _SummaryBox extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(children: [
-              Container(
-                width: 28, height: 28,
-                decoration: BoxDecoration(
-                  gradient: gradient,
-                  borderRadius: BorderRadius.circular(9),
+            Row(
+              children: [
+                Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    gradient: gradient,
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    arrow,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
+                  ),
                 ),
-                alignment: Alignment.center,
-                child: Text(arrow,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
-                  )),
-              ),
-              const SizedBox(width: 8),
-              Text(label,
-                style: const TextStyle(
-                    color: AppColors.textMuted, fontSize: 11)),
-            ]),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    label,
+                    softWrap: true,
+                    style: const TextStyle(
+                      color: AppColors.textMuted,
+                      fontSize: 11,
+                    ),
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 8),
             Text(value,
               style: TextStyle(
                 color: color, fontSize: 22,
-                fontWeight: FontWeight.w800, fontFamily: 'Syne',
+                fontWeight: FontWeight.w800, fontFamily: 'NotoSansBengali',
               )),
           ],
         ),
-      ),
-    );
+      );
   }
 }
