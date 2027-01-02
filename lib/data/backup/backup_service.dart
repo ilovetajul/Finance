@@ -813,6 +813,10 @@ class BackupService {
   static Map<String, Object?> _cleanPersonStrict(Map<String, dynamic> m) {
     final img = m['imagePath'];
     if (img != null && img is! String) throw const FormatException('bad imagePath');
+    final archived = m['isArchived'];
+    if (archived != null && archived is! bool) {
+      throw const FormatException('bad isArchived');
+    }
     return {
       'id': _s(m, 'id'),
       'name': _s(m, 'name'),
