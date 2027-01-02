@@ -359,7 +359,7 @@ class DebtManagementScreen extends ConsumerWidget {
                             return Semantics(
                               button: true,
                               label: '${person.name}, ${net.abs().toStringAsFixed(0)} টাকা, ${net > 0 ? 'পাওনা' : net < 0 ? 'দেনা' : 'সমান'}',
-                              hint: 'হিসাব দেখতে ট্যাপ করুন। সম্পাদনা করতে পেন্সিল বাটন চাপুন। মুছতে চেপে ধরে রাখুন।',
+                              hint: 'হিসাব দেখতে ট্যাপ করুন। সম্পাদনা করতে পেন্সিল বাটন চাপুন। আর্কাইভ করতে চেপে ধরে রাখুন।',
                               child: GestureDetector(
                                 onTap: () => Navigator.push(
                                   context,
@@ -475,6 +475,12 @@ class DebtManagementScreen extends ConsumerWidget {
                                       const SizedBox(width: 8),
                                       IconButton(
                                         tooltip: 'ব্যক্তির তথ্য সম্পাদনা',
+                                        padding: EdgeInsets.zero,
+                                        constraints: const BoxConstraints(
+                                          minWidth: 32,
+                                          minHeight: 32,
+                                        ),
+                                        visualDensity: VisualDensity.compact,
                                         onPressed: () =>
                                             _editPersonDialog(context, ref, person),
                                         icon: const Icon(
@@ -791,8 +797,7 @@ class DebtManagementScreen extends ConsumerWidget {
   }
 
   // ── Delete person dialog ──────────────────────────────────────
-  // Shows what will be removed (transactions, balance, linked ledger entries)
-  // before anything is deleted. Deletion itself is one atomic DB transaction.
+  // Shows the retained history and balance before the person is archived.
   Future<void> _deletePersonDialog(
       BuildContext context, WidgetRef ref, DebtPerson person) async {
     final notifier = ref.read(debtPersonsProvider.notifier);
@@ -823,7 +828,7 @@ class DebtManagementScreen extends ConsumerWidget {
           backgroundColor: const Color(0xFF141C2E),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           title: const Text(
-            'Delete করবে?',
+            'Archive করবেন?',
             style: TextStyle(
               color: AppColors.textPrimary,
               fontFamily: 'NotoSansBengali',
@@ -858,7 +863,7 @@ class DebtManagementScreen extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
-              child: const Text('Delete'),
+              child: const Text('Archive'),
             ),
           ],
         );
@@ -869,7 +874,7 @@ class DebtManagementScreen extends ConsumerWidget {
     try {
       await notifier.deletePerson(person.id);
       messenger.showSnackBar(SnackBar(
-        content: Text('"${person.name}" ও তার সব লেনদেন মোছা হয়েছে।'),
+        content: Text('"${person.name}" আর্কাইভ হয়েছে। পুরোনো হিসাব সংরক্ষিত আছে।'),
       ));
     } catch (e, st) {
       appLog('deletePersonDialog.delete', e, st);
