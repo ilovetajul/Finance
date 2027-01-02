@@ -125,10 +125,13 @@ void main() {
       expect(await h.getAllDebtTransactions(), isEmpty);
     });
 
-    test('deleting the PERSON still removes linked ledger entries', () async {
+    test('archiving the PERSON preserves linked ledger entries and debt history', () async {
       final linked = await createLinkedEntry();
       await c.read(debtPersonsProvider.notifier).deletePerson('p1');
-      expect((await h.getAllTransactions()).where((t) => t.id == linked.id), isEmpty);
+      expect((await h.getAllTransactions()).where((t) => t.id == linked.id), hasLength(1));
+      expect((await h.getAllDebtTransactions()).where((t) => t.personId == 'p1'), hasLength(1));
+      expect(await h.getAllPersons(), isEmpty);
+      expect((await h.getAllPersonsIncludingArchived()).single.isArchived, isTrue);
     });
   });
 
