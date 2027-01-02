@@ -281,8 +281,7 @@ class DatabaseHelper {
         id TEXT PRIMARY KEY,
         name TEXT NOT NULL,
         phone TEXT NOT NULL DEFAULT '',
-        imagePath TEXT,
-        isArchived INTEGER NOT NULL DEFAULT 0
+        imagePath TEXT
       )
     ''');
     await db.execute('''
