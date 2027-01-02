@@ -1286,7 +1286,8 @@ class PersonLedgerScreen extends ConsumerWidget {
     final amountCtrl = TextEditingController();
     final noteCtrl   = TextEditingController();
     DebtType selectedType = DebtType.gave;
-    bool affectMain = false;
+    // Debt principal is mirrored into the main balance by default.
+    bool affectMain = true;
     bool saving = false;
     DateTime date   = DateTime.now();
 
