@@ -165,6 +165,24 @@ void main() {
           throwsA(anything));
     });
 
+    test('archiving a person preserves debt history and linked ledger entries', () async {
+      final h = await openTestDb();
+      await h.insertPerson(person('archived-person'));
+      await h.insertDebtTransaction(
+        dtx('archived-debt', 'archived-person', DebtType.gave, 4200),
+        mirror: tx('archived-ledger', amount: 4200, sourceId: 'archived-debt'),
+      );
+
+      await h.archivePerson('archived-person');
+
+      expect(await h.getAllPersons(), isEmpty);
+      final archived = await h.getAllPersonsIncludingArchived();
+      expect(archived.single.id, 'archived-person');
+      expect(archived.single.isArchived, isTrue);
+      expect((await h.getAllDebtTransactions()).single.id, 'archived-debt');
+      expect((await h.getAllTransactions()).single.id, 'archived-ledger');
+    });
+
     test('deleting a person removes ALL their debt records and linked ledger entries',
         () async {
       final h = await openTestDb();
