@@ -200,13 +200,20 @@ class _AddState extends ConsumerState<AddTransactionScreen> {
                  button: true,
                  selected: isSel,
                  label: t == TransactionType.income ? 'আয়ের লেনদেন' : 'খরচের লেনদেন',
-                 onTap: () => setState(() { _type = t; _selectedCat = null; }),
-                 child: AnimatedContainer(duration: const Duration(milliseconds: 250),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  decoration: BoxDecoration(gradient: isSel ? _grad : null, borderRadius: BorderRadius.circular(13)),
-                  alignment: Alignment.center,
-                  child: Text(t == TransactionType.income ? '↑  Income' : '↓  Expense',
-                    style: TextStyle(color: isSel ? Colors.white : AppColors.textMuted, fontSize: 14, fontWeight: FontWeight.w700)))));
+                 child: Material(
+                   color: Colors.transparent,
+                   borderRadius: BorderRadius.circular(13),
+                   child: InkWell(
+                     borderRadius: BorderRadius.circular(13),
+                     onTap: () => setState(() { _type = t; _selectedCat = null; }),
+                     child: AnimatedContainer(duration: const Duration(milliseconds: 250),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      decoration: BoxDecoration(gradient: isSel ? _grad : null, borderRadius: BorderRadius.circular(13)),
+                      alignment: Alignment.center,
+                      child: Text(t == TransactionType.income ? '↑  Income' : '↓  Expense',
+                        style: TextStyle(color: isSel ? Colors.white : AppColors.textMuted, fontSize: 14, fontWeight: FontWeight.w700))),
+                   ),
+                 )));
             }).toList())),
           const SizedBox(height: 20),
           // Amount
@@ -437,14 +444,21 @@ class _AddState extends ConsumerState<AddTransactionScreen> {
              button: true,
              enabled: !_saving,
              label: 'লেনদেন সংরক্ষণ',
-             onTap: _saving ? null : _save,
-             child: AnimatedContainer(duration: const Duration(milliseconds: 300), width: double.infinity, height: 56,
-              decoration: BoxDecoration(gradient: canSave ? AppColors.gradGold : null, color: canSave ? null : Colors.white.withValues(alpha: 0.07), borderRadius: BorderRadius.circular(16),
-                boxShadow: canSave ? [BoxShadow(color: AppColors.gold.withValues(alpha: 0.35), blurRadius: 20, offset: const Offset(0, 6))] : null),
-              alignment: Alignment.center,
-              child: _saving ? const CircularProgressIndicator(color: Colors.white, strokeWidth: 2)
-                  : Text(canSave ? 'Save Transaction ✓' : 'পরিমাণ ও Category দিন',
-                      style: TextStyle(color: canSave ? const Color(0xFF0A0E1A) : AppColors.textMuted, fontSize: 15, fontWeight: FontWeight.w800, fontFamily: 'NotoSansBengali')))),
+             child: Material(
+               color: Colors.transparent,
+               borderRadius: BorderRadius.circular(16),
+               child: InkWell(
+                 borderRadius: BorderRadius.circular(16),
+                 onTap: _saving ? null : _save,
+                 child: AnimatedContainer(duration: const Duration(milliseconds: 300), width: double.infinity, height: 56,
+                  decoration: BoxDecoration(gradient: canSave ? AppColors.gradGold : null, color: canSave ? null : Colors.white.withValues(alpha: 0.07), borderRadius: BorderRadius.circular(16),
+                    boxShadow: canSave ? [BoxShadow(color: AppColors.gold.withValues(alpha: 0.35), blurRadius: 20, offset: const Offset(0, 6))] : null),
+                  alignment: Alignment.center,
+                  child: _saving ? const CircularProgressIndicator(color: Colors.white, strokeWidth: 2)
+                      : Text(canSave ? 'Save Transaction ✓' : 'পরিমাণ ও Category দিন',
+                          style: TextStyle(color: canSave ? const Color(0xFF0A0E1A) : AppColors.textMuted, fontSize: 15, fontWeight: FontWeight.w800, fontFamily: 'NotoSansBengali'))),
+               ),
+             )),
           const SizedBox(height: 80),
         ]),
       )),
