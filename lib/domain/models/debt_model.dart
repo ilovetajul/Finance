@@ -29,7 +29,7 @@ class DebtPerson {
     name: j['name'] as String,
     phone: (j['phone'] as String?) ?? '',
     imagePath: j['imagePath'] as String?,
-    isArchived: j['isArchived'] == true || (j['isArchived'] as num?)?.toInt() == 1,
+    isArchived: j['isArchived'] == true || j['isArchived'] == 1,
   );
 }
 
