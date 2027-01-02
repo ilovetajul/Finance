@@ -1285,8 +1285,7 @@ class PersonLedgerScreen extends ConsumerWidget {
     final amountCtrl = TextEditingController();
     final noteCtrl   = TextEditingController();
     DebtType selectedType = DebtType.gave;
-    // Debt principal is mirrored into the main balance by default.
-    bool affectMain = true;
+    const bool affectMain = true;
     bool saving = false;
     DateTime date   = DateTime.now();
 
@@ -1503,55 +1502,43 @@ class PersonLedgerScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 10),
 
-                    // Affect main balance toggle
+                    // Debt principal always affects the main balance.
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 14,
-                        vertical: 10,
+                        vertical: 12,
                       ),
                       decoration: BoxDecoration(
-                        color: affectMain
-                            ? AppColors.gold.withValues(alpha: 0.08)
-                            : Colors.white.withValues(alpha: 0.04),
+                        color: AppColors.gold.withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: affectMain
-                              ? AppColors.gold.withValues(alpha: 0.3)
-                              : Colors.white.withValues(alpha: 0.06),
+                          color: AppColors.gold.withValues(alpha: 0.3),
                         ),
                       ),
                       child: Row(
                         children: [
+                          const Icon(
+                            Icons.account_balance_wallet_outlined,
+                            color: AppColors.gold,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 10),
                           Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  selectedType == DebtType.gave
-                                      ? '💸 মূল ব্যালেন্স থেকে কাটবে?'
-                                      : '💰 মূল ব্যালেন্সে যোগ হবে?',
-                                  style: const TextStyle(
-                                    color: AppColors.textPrimary,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                Text(
-                                  selectedType == DebtType.gave
-                                      ? 'চালু করলে Expense যোগ হবে'
-                                      : 'চালু করলে Income যোগ হবে',
-                                  style: const TextStyle(
-                                    color: AppColors.textMuted,
-                                    fontSize: 11,
-                                  ),
-                                ),
-                              ],
+                            child: Text(
+                              selectedType == DebtType.gave
+                                  ? 'এই টাকা মূল Balance থেকে Expense হিসেবে কাটবে।'
+                                  : 'এই টাকা মূল Balance-এ Income হিসেবে যোগ হবে।',
+                              style: const TextStyle(
+                                color: AppColors.textPrimary,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
-                          Switch(
-                            value: affectMain,
-                            onChanged: (v) => setS(() => affectMain = v),
-                            activeThumbColor: AppColors.gold,
+                          const Icon(
+                            Icons.check_circle_rounded,
+                            color: AppColors.teal,
+                            size: 18,
                           ),
                         ],
                       ),
