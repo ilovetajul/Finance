@@ -359,7 +359,7 @@ class DebtManagementScreen extends ConsumerWidget {
                             return Semantics(
                               button: true,
                               label: '${person.name}, ${net.abs().toStringAsFixed(0)} টাকা, ${net > 0 ? 'পাওনা' : net < 0 ? 'দেনা' : 'সমান'}',
-                              hint: 'হিসাব দেখতে ট্যাপ করুন। মুছতে চেপে ধরে রাখুন।',
+                              hint: 'হিসাব দেখতে ট্যাপ করুন। সম্পাদনা করতে পেন্সিল বাটন চাপুন। মুছতে চেপে ধরে রাখুন।',
                               child: GestureDetector(
                                 onTap: () => Navigator.push(
                                   context,
@@ -473,6 +473,16 @@ class DebtManagementScreen extends ConsumerWidget {
                                         ],
                                       ),
                                       const SizedBox(width: 8),
+                                      IconButton(
+                                        tooltip: 'ব্যক্তির তথ্য সম্পাদনা',
+                                        onPressed: () =>
+                                            _editPersonDialog(context, ref, person),
+                                        icon: const Icon(
+                                          Icons.edit_outlined,
+                                          color: AppColors.gold,
+                                          size: 20,
+                                        ),
+                                      ),
                                       const Icon(
                                         Icons.chevron_right_rounded,
                                         color: AppColors.textDim,
@@ -631,6 +641,153 @@ class DebtManagementScreen extends ConsumerWidget {
         );
       },
     );
+  }
+
+  // ── Edit person dialog ─────────────────────────────────────────
+  // Keep the stable person ID so all existing debt transactions remain linked.
+  void _editPersonDialog(
+      BuildContext context, WidgetRef ref, DebtPerson person) {
+    final nameCtrl = TextEditingController(text: person.name);
+    final phoneCtrl = TextEditingController(text: person.phone);
+    String? imagePath = person.imagePath;
+    bool saving = false;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx2, setS) => AlertDialog(
+          backgroundColor: const Color(0xFF141C2E),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          title: const Text(
+            'ব্যক্তির তথ্য সম্পাদনা',
+            style: TextStyle(
+              color: AppColors.textPrimary,
+              fontFamily: 'NotoSansBengali',
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                GestureDetector(
+                  onTap: saving ? null : () async {
+                    final img = await ImagePicker().pickImage(
+                      source: ImageSource.gallery,
+                      maxWidth: 300,
+                      maxHeight: 300,
+                      imageQuality: 80,
+                    );
+                    if (img != null && ctx2.mounted) {
+                      setS(() => imagePath = img.path);
+                    }
+                  },
+                  child: Stack(
+                    alignment: Alignment.bottomRight,
+                    children: [
+                      CircleAvatar(
+                        radius: 38,
+                        backgroundColor: AppColors.purple.withValues(alpha: 0.15),
+                        backgroundImage: imagePath == null
+                            ? null
+                            : FileImage(File(imagePath!)),
+                        child: imagePath == null
+                            ? const Icon(Icons.person_outline_rounded,
+                                color: AppColors.purple, size: 30)
+                            : null,
+                      ),
+                      Container(
+                        padding: const EdgeInsets.all(5),
+                        decoration: const BoxDecoration(
+                          color: AppColors.gold,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(Icons.camera_alt_rounded,
+                            color: Color(0xFF0A0E1A), size: 15),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'ছবি পরিবর্তন করতে ছবির ওপর চাপ দিন',
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 11),
+                ),
+                const SizedBox(height: 16),
+                _field(nameCtrl, 'নাম', Icons.person_outline_rounded,
+                    AppColors.gold),
+                const SizedBox(height: 12),
+                _field(phoneCtrl, 'মোবাইল নম্বর', Icons.phone_outlined,
+                    AppColors.teal, phone: true),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: saving ? null : () => Navigator.pop(ctx2),
+              child: const Text('বাতিল',
+                  style: TextStyle(color: AppColors.textMuted)),
+            ),
+            ElevatedButton(
+              onPressed: saving ? null : () async {
+                final name = nameCtrl.text.trim();
+                if (name.isEmpty) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('নাম লিখুন।')),
+                  );
+                  return;
+                }
+                setS(() => saving = true);
+                try {
+                  await ref.read(debtPersonsProvider.notifier).updatePerson(
+                    DebtPerson(
+                      id: person.id,
+                      name: name,
+                      phone: phoneCtrl.text.trim(),
+                      imagePath: imagePath,
+                    ),
+                  );
+                  if (ctx2.mounted) Navigator.pop(ctx2);
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('ব্যক্তির তথ্য আপডেট হয়েছে।')),
+                    );
+                  }
+                } catch (e, st) {
+                  appLog('editPerson', e, st);
+                  if (ctx2.mounted) setS(() => saving = false);
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('আপডেট করা যায়নি। আবার চেষ্টা করুন।')),
+                    );
+                  }
+                }
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.gold,
+                foregroundColor: const Color(0xFF0A0E1A),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              child: saving
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('সেভ করুন',
+                      style: TextStyle(fontWeight: FontWeight.w700)),
+            ),
+          ],
+        ),
+      ),
+    ).then((_) {
+      nameCtrl.dispose();
+      phoneCtrl.dispose();
+    });
   }
 
   // ── Delete person dialog ──────────────────────────────────────
