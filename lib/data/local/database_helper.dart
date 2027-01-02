@@ -160,7 +160,7 @@ class _CategoryState {
 class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._internal();
   static Database? _db;
-  static const int schemaVersion = 3;
+  static const int schemaVersion = 4;
   static const String fileName = 'financeflow.db';
 
   DatabaseHelper._internal();
@@ -213,6 +213,7 @@ class DatabaseHelper {
     ''');
     await _createV2Tables(db);
     await _migrateTo3(db);
+    await _migrateTo4(db);
     // Fresh install: nothing to migrate from SharedPreferences for debt, but
     // MigrationService still decides that (it checks for old data first).
   }
@@ -226,6 +227,9 @@ class DatabaseHelper {
           break;
         case 3:
           await _migrateTo3(db);
+          break;
+        case 4:
+          await _migrateTo4(db);
           break;
         default:
           throw StateError('Missing migration to version $v');
@@ -256,6 +260,12 @@ class DatabaseHelper {
     ''');
   }
 
+  /// v3 → v4. Archive is a reversible, non-destructive state; no ledger rows
+  /// or debt transactions are removed.
+  static Future<void> _migrateTo4(Database db) async {
+    await db.execute('ALTER TABLE debt_persons ADD COLUMN isArchived INTEGER NOT NULL DEFAULT 0');
+  }
+
   static Future<void> _createV2Tables(Database db) async {
     await db.execute('''
       CREATE TABLE IF NOT EXISTS categories (
@@ -271,7 +281,8 @@ class DatabaseHelper {
         id TEXT PRIMARY KEY,
         name TEXT NOT NULL,
         phone TEXT NOT NULL DEFAULT '',
-        imagePath TEXT
+        imagePath TEXT,
+        isArchived INTEGER NOT NULL DEFAULT 0
       )
     ''');
     await db.execute('''
@@ -655,6 +666,13 @@ class DatabaseHelper {
   // ── debt ──────────────────────────────────────────────────────────────────
   Future<List<DebtPerson>> getAllPersons() async {
     final db = await database;
+    final rows = await db.query('debt_persons',
+        where: 'isArchived = 0', orderBy: 'rowid ASC');
+    return rows.map(DebtPerson.fromJson).toList();
+  }
+
+  Future<List<DebtPerson>> getAllPersonsIncludingArchived() async {
+    final db = await database;
     final rows = await db.query('debt_persons', orderBy: 'rowid ASC');
     return rows.map(DebtPerson.fromJson).toList();
   }
@@ -673,8 +691,19 @@ class DatabaseHelper {
 
   Future<void> updatePerson(DebtPerson p) async {
     final db = await database;
-    await db.update('debt_persons', p.toJson(),
-        where: 'id = ?', whereArgs: [p.id]);
+    final changed = await db.update('debt_persons', p.toJson(),
+        where: 'id = ? AND isArchived = 0', whereArgs: [p.id]);
+    if (changed != 1) throw StateError('active person not found');
+  }
+
+  /// Archives a person without deleting any debt or linked main-ledger rows.
+  /// The archived marker is monotonic here; restoring a backup never silently
+  /// reactivates a person archived on another device.
+  Future<void> archivePerson(String personId) async {
+    final db = await database;
+    final changed = await db.update('debt_persons', {'isArchived': 1},
+        where: 'id = ? AND isArchived = 0', whereArgs: [personId]);
+    if (changed != 1) throw StateError('active person not found');
   }
 
   /// Inserts a debt transaction and (optionally) its mirror ledger entry in
