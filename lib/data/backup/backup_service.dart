@@ -718,7 +718,7 @@ class BackupService {
     final prefs = await SharedPreferences.getInstance();
     final profile = prefs.getString('user_photo');
     if (profile != null) used.add(profile);
-    final persons = await _helper.getAllPersons();
+    final persons = await _helper.getAllPersonsIncludingArchived();
     for (final person in persons) {
       if (person.imagePath != null) used.add(person.imagePath!);
     }
@@ -931,7 +931,7 @@ class BackupService {
       {'id': r['id'], 'name': r['name'], 'icon': r['icon'], 'type': r['type']};
   static Map<String, Object?> _cleanPerson(Map<String, Object?> r) => {
         'id': r['id'], 'name': r['name'], 'phone': r['phone'] ?? '',
-        'imagePath': r['imagePath'], 'isArchived': r['isArchived'] == true,
+        'imagePath': r['imagePath'], 'isArchived': r['isArchived'] == true || r['isArchived'] == 1,
       };
   static Map<String, Object?> _cleanDebtTx(Map<String, Object?> r) => {
         'id': r['id'], 'personId': r['personId'], 'amount': r['amount'],
