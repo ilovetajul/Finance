@@ -108,6 +108,31 @@ void main() {
           {'t1', 't2', 'm1'});
       expect((await h.getAllDebtTransactions()).length, 2);
     });
+    test('archived person state survives backup and merges to another phone', () async {
+      await seed();
+      await h.archivePerson('p1');
+
+      final parsed = svc.parse(await svc.buildBackupJson());
+      expect(parsed.persons.single['isArchived'], isTrue);
+
+      // Simulate the same person being active on a second phone. An archived
+      // snapshot must win during Merge and must not remove any ledger history.
+      await (await h.database).update(
+        'debt_persons',
+        {'isArchived': 0},
+        where: 'id = ?',
+        whereArgs: ['p1'],
+      );
+      expect(await h.getAllPersons(), hasLength(1));
+
+      await svc.restore(parsed, RestoreMode.merge);
+
+      expect(await h.getAllPersons(), isEmpty);
+      expect((await h.getAllPersonsIncludingArchived()).single.isArchived, isTrue);
+      expect((await h.getAllDebtTransactions()).map((t) => t.id).toSet(), {'d1', 'd2'});
+      expect((await h.getAllTransactions()).map((t) => t.id).toSet(), {'t1', 't2', 'm1'});
+    });
+
     test('contains transactions, categories, debt persons, debt transactions, settings',
         () async {
       await seed();
