@@ -914,6 +914,8 @@ class BackupService {
 
   static Map<String, Object?> _personWithMedia(Map<String, Object?> row, Map<String, String> media) {
     final copy = Map<String, Object?>.from(row);
+    // SQLite stores booleans as 0/1; backup JSON uses true/false.
+    copy['isArchived'] = copy['isArchived'] == true ? 1 : 0;
     final marker = copy['imagePath'];
     if (marker is String && marker.startsWith('backup-media:')) {
       copy['imagePath'] = media[marker.substring('backup-media:'.length)];
