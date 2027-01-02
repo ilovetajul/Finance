@@ -21,7 +21,7 @@ class DebtPerson {
 
   Map<String, dynamic> toJson() => {
     'id': id, 'name': name, 'phone': phone, 'imagePath': imagePath,
-    'isArchived': isArchived,
+    'isArchived': isArchived ? 1 : 0,
   };
 
   factory DebtPerson.fromJson(Map<String, dynamic> j) => DebtPerson(
@@ -29,7 +29,7 @@ class DebtPerson {
     name: j['name'] as String,
     phone: (j['phone'] as String?) ?? '',
     imagePath: j['imagePath'] as String?,
-    isArchived: (j['isArchived'] as bool?) ?? false,
+    isArchived: j['isArchived'] == true || (j['isArchived'] as num?)?.toInt() == 1,
   );
 }
 
